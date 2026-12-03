@@ -60,6 +60,7 @@ class Newsroom:
         self.init_schema()
         bp = Blueprint('newsroom', __name__)
         bp.add_url_rule('/admin/news', view_func=self.inbox)
+        bp.add_url_rule('/admin/social-posts', endpoint='social_posts', view_func=self.inbox)
         bp.add_url_rule('/admin/news/<article_id>', view_func=self.story, methods=['GET', 'POST'])
         bp.add_url_rule('/admin/news/add', view_func=self.add_story, methods=['GET', 'POST'])
         bp.add_url_rule('/admin/users', view_func=self.users, methods=['GET', 'POST'])
@@ -216,7 +217,7 @@ class Newsroom:
             return redirect(url_for('admin_login'))
         session['admin_last_seen'] = time.time()
         admin_only = request.endpoint not in {
-            'newsroom.inbox', 'newsroom.story', 'newsroom.add_story', 'admin_logout'}
+            'newsroom.inbox', 'newsroom.story', 'newsroom.add_story', 'newsroom.social_posts', 'admin_logout'}
         if admin_only and user['role'] != 'admin':
             abort(403)
 
@@ -354,10 +355,14 @@ class Newsroom:
 
     def inbox(self):
         user = self.current_user()
-        state = request.args.get('status', 'all')
+        social_posts = request.endpoint == 'newsroom.social_posts'
+        if social_posts and user['role'] not in ('admin', 'editor'):
+            abort(403)
+        state = 'published' if social_posts else request.args.get('status', 'all')
         country, category = request.args.get('country', ''), request.args.get('category', '')
         query, params = ' FROM newsroom_articles WHERE 1 = 1', []
-        day = request.args.get('day', datetime.now(self.timezone).date().isoformat())
+        default_day = '' if social_posts else datetime.now(self.timezone).date().isoformat()
+        day = request.args.get('day', default_day)
         if day:
             try:
                 start = datetime.strptime(day, '%Y-%m-%d').replace(tzinfo=self.timezone)
@@ -399,6 +404,7 @@ class Newsroom:
         return render_template('newsroom_inbox.html', articles=rows, states=STATES, status=state,
                                countries=self.countries, categories=self.categories, country=country,
                                category=category, q=term, page=page, pages=pages, total=total, day=day, newsroom_timezone=str(self.timezone),
+                               social_posts=social_posts,
                                ollama_configured=classification_actor() == 'Ollama (AI)')
 
     def story(self, article_id):

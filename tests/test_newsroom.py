@@ -441,16 +441,23 @@ class NewsroomTests(unittest.TestCase):
         self.assertEqual(self.client.get(public_url).status_code, 404)
         self.login()
         token = self.token()
+        social_posts = '/admin/social-posts'
+        self.assertIn('No categorized stories', self.client.get(social_posts).text)
         self.assertEqual(self.client.post(admin_url, data={
             'csrf_token': token, 'version': article['version'], 'action': 'categorize', 'topic': 'Business',
         }).status_code, 302)
         self.assertEqual(self.client.get(public_url).status_code, 404)
+        queue = self.client.get(social_posts)
+        self.assertEqual(queue.status_code, 200)
+        self.assertIn(admin_url + '#social-post', queue.text)
+        self.assertIn('Prepare social post', queue.text)
         summary = 'An original Unganishwa summary with context for readers.'
         self.assertEqual(self.client.post(admin_url, data={
             'csrf_token': token, 'version': article['version'] + 1,
             'action': 'publish_social_summary', 'social_summary': summary,
         }).status_code, 302)
 
+        self.assertIn('Open drafts', self.client.get(social_posts).text)
         details = BeautifulSoup(self.client.get(admin_url).text, 'html.parser')
         drafts = [field.get_text() for field in details.select('#social-post textarea[readonly]')]
         for platform, draft in zip(('whatsapp', 'facebook'), drafts):
