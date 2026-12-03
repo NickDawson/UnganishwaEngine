@@ -1,0 +1,29 @@
+{% extends 'public_base.html' %}
+{% block content %}
+<main class="container public-page">
+  <header class="public-page-heading">
+    <p>{{ country_info.name }} · {{ article.topic }}</p>
+    <h1>{{ article.title }}</h1>
+    {% set published = article.published|edition_publication %}
+    <p>{{ article.source }}{% if published %} · {{ published }}{% endif %}</p>
+  </header>
+  <article class="public-reading">
+    <section>
+      <h2>Unganishwa summary</h2>
+      {% for paragraph in article.social_summary.splitlines() if paragraph.strip() %}
+      <p>{{ paragraph }}</p>
+      {% endfor %}
+      <p><a href="{{ article.link }}" target="_blank" rel="noopener noreferrer">Read the full report at {{ article.source }} ↗</a></p>
+    </section>
+    {% if related %}
+    <section>
+      <h2>Related stories</h2>
+      <ul>{% for item in related %}
+        <li><a href="{{ url_for('shared_story', article_id=item.id, language=language) }}">{{ item.title }}</a> · {{ item.source }}</li>
+      {% endfor %}</ul>
+    </section>
+    {% endif %}
+    <p><a href="{{ url_for('edition', country=article.country, topic_slug=topic_slug, language=language) }}">More {{ article.topic|lower }} news from {{ country_info.name }}</a></p>
+  </article>
+</main>
+{% endblock %}

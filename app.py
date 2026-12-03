@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 import secrets
 import hashlib
 import json
@@ -36,6 +37,22 @@ def east_africa_time(value, date_format='%d %b %Y · %H:%M'):
 
 app = Flask(__name__)
 app.add_template_filter(east_africa_time, 'east_africa_time')
+
+
+@app.template_filter('edition_publication')
+def edition_publication(value):
+    if not value or value.strip().lower() == 'recently':
+        return ''
+    try:
+        formatted = east_africa_time(value.strip())
+    except (ValueError, OverflowError):
+        try:
+            formatted = east_africa_time(parsedate_to_datetime(value.strip()))
+        except (TypeError, ValueError, OverflowError):
+            return value
+    return f'{formatted} EAT'
+
+
 app.secret_key = os.environ.get('FLASK_SECRET_KEY') or secrets.token_hex(32)
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(minutes=30)
 app.config['SESSION_COOKIE_HTTPONLY'] = True
@@ -638,7 +655,7 @@ def edition(country, topic_slug):
 
 @app.before_request
 def public_language_preference():
-    if request.endpoint not in {'index', 'edition', 'search', 'information_page', 'public_feedback'}:
+    if request.endpoint not in {'index', 'edition', 'search', 'information_page', 'public_feedback', 'shared_story'}:
         return
     country = (request.view_args or {}).get('country') or (
         request.args.get('country') if request.endpoint == 'index' else None
@@ -733,6 +750,23 @@ def render_edition(country, topic, language='Original'):
 
 
 #Search function
+@app.get('/story/<article_id>')
+def shared_story(article_id):
+    if not re.fullmatch(r'[0-9a-f]{64}', article_id):
+        abort(404)
+    article, related = newsroom.public_shared_story(article_id)
+    if not article:
+        abort(404)
+    g.public_country = article['country']
+    g.public_language = resolve_language(g.public_country, request.args.get('language', session.get('public_language'))) or 'Original'
+    canonical = PUBLIC_SITE_URL + url_for('shared_story', article_id=article_id)
+    return render_public_page('shared_story.html', article=article, related=related,
+                              country_info=COUNTRIES[article['country']],
+                              topic_slug=TOPIC_SLUGS.get(article['topic'], 'top-stories'),
+                              canonical_url=canonical, seo_title=f"{article['title']} | Unganishwa",
+                              seo_description=article['social_summary'][:160])
+
+
 @app.route('/search')
 def search():
     query = request.args.get('q', '').strip()

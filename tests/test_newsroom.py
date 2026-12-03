@@ -432,6 +432,42 @@ class NewsroomTests(unittest.TestCase):
         with patch.dict(os.environ, {'NEWS_AUTO_CATEGORIZE': 'ollama'}):
             self.assertIn('Ollama (AI) configured', self.client.get('/admin/news').text)
 
+    def test_editor_can_prepare_social_drafts_linking_to_unganishwa(self):
+        with patch.dict(os.environ, {'NEWS_AUTO_CATEGORIZE': 'off'}):
+            article = self.seed()
+        article_id = article['id']
+        public_url = f'/story/{article_id}'
+        admin_url = f'/admin/news/{article_id}'
+        self.assertEqual(self.client.get(public_url).status_code, 404)
+        self.login()
+        token = self.token()
+        self.assertEqual(self.client.post(admin_url, data={
+            'csrf_token': token, 'version': article['version'], 'action': 'categorize', 'topic': 'Business',
+        }).status_code, 302)
+        self.assertEqual(self.client.get(public_url).status_code, 404)
+        summary = 'An original Unganishwa summary with context for readers.'
+        self.assertEqual(self.client.post(admin_url, data={
+            'csrf_token': token, 'version': article['version'] + 1,
+            'action': 'publish_social_summary', 'social_summary': summary,
+        }).status_code, 302)
+
+        details = BeautifulSoup(self.client.get(admin_url).text, 'html.parser')
+        drafts = [field.get_text() for field in details.select('#social-post textarea[readonly]')]
+        for platform, draft in zip(('whatsapp', 'facebook'), drafts):
+            self.assertIn(self.module.PUBLIC_SITE_URL + public_url, draft)
+            self.assertIn(f'utm_source={platform}', draft)
+        self.assertEqual(len(drafts), 2)
+
+        public = self.app.test_client()
+        response = public.get(public_url + '?utm_source=whatsapp')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(summary, response.text)
+        self.assertIn(article['link'], response.text)
+        self.assertEqual(self.client.post(admin_url, data={
+            'csrf_token': token, 'version': article['version'] + 2, 'action': 'reject',
+        }).status_code, 302)
+        self.assertEqual(public.get(public_url).status_code, 404)
+
     def test_editor_wins_during_classification(self):
         def edit(*args, **kwargs):
             with self.room.db() as db:

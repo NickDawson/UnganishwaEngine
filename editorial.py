@@ -141,12 +141,12 @@ class Newsroom:
                 version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL, categorized_by TEXT, reviewed_by TEXT,
                 published_at TEXT, UNIQUE(country, link))''')
-            if self.postgres:
-                self.sql(db, 'ALTER TABLE newsroom_articles ADD COLUMN IF NOT EXISTS image_url TEXT')
-            else:
-                columns = self.sql(db, 'PRAGMA table_info(newsroom_articles)').fetchall()
-                if not any(column['name'] == 'image_url' for column in columns):
-                    self.sql(db, 'ALTER TABLE newsroom_articles ADD COLUMN image_url TEXT')
+            columns = {row['name'] for row in self.sql(db, 'PRAGMA table_info(newsroom_articles)').fetchall()} if not self.postgres else set()
+            for column in ('image_url', 'social_summary'):
+                if self.postgres:
+                    self.sql(db, f'ALTER TABLE newsroom_articles ADD COLUMN IF NOT EXISTS {column} TEXT')
+                elif column not in columns:
+                    self.sql(db, f'ALTER TABLE newsroom_articles ADD COLUMN {column} TEXT')
             self.sql(db, '''CREATE INDEX IF NOT EXISTS newsroom_article_queue
                 ON newsroom_articles(status, country, created_at)''')
             self.sql(db, '''CREATE TABLE IF NOT EXISTS newsroom_audit (
@@ -317,6 +317,19 @@ class Newsroom:
                 article['topic'] = 'Uncategorized'
         return articles, meta['total'], page, pages, meta['updated']
 
+    def public_shared_story(self, article_id):
+        with self.db() as db:
+            article = self.sql(db, '''SELECT * FROM newsroom_articles WHERE id = ?
+                AND status = 'published' AND social_summary IS NOT NULL''', (article_id,)).fetchone()
+            if not article:
+                return None, []
+            related = self.sql(db, '''SELECT id, title, source FROM newsroom_articles
+                WHERE status = 'published' AND social_summary IS NOT NULL AND id <> ?
+                    AND country = ? AND topic = ?
+                ORDER BY created_at DESC, id LIMIT 2''',
+                               (article_id, article['country'], article['topic'])).fetchall()
+        return article, related
+
     def public_articles(self, country, topic):
         # Filter the complete archive; source defaults never override editorial state.
         query = """SELECT * FROM newsroom_articles
@@ -405,6 +418,20 @@ class Newsroom:
                     version = int(request.form.get('version', ''))
                 except ValueError:
                     abort(400, 'Missing article version.')
+                if action == 'publish_social_summary':
+                    if user['role'] not in ('admin', 'editor'):
+                        abort(403)
+                    summary = request.form.get('social_summary', '').strip()
+                    if not summary or len(summary) > 1200:
+                        abort(400, 'Enter an original summary of up to 1,200 characters.')
+                    changed = self.sql(db, '''UPDATE newsroom_articles
+                        SET social_summary = ?, version = version + 1
+                        WHERE id = ? AND version = ? AND status = 'published' ''',
+                        (summary, article_id, version))
+                    if changed.rowcount != 1:
+                        abort(409, 'Reload and confirm that the story is categorized before publishing.')
+                    flash('Unganishwa summary published. The social drafts are ready.')
+                    return redirect(url_for('newsroom.story', article_id=article_id) + '#social-post')
                 new_status = {'categorize': 'published', 'reject': 'rejected', 'reset': 'uncategorized'}.get(action)
                 if not new_status:
                     abort(400)

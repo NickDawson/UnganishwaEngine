@@ -8,5 +8,38 @@
 <h2>Choose the right category</h2><label>Category<select name="topic"><option value="">Choose a category</option>{% for item in categories %}<option value="{{ item }}" {% if item == article.topic %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label><label>Editorial note (optional)<textarea name="note" maxlength="2000" placeholder="Explain this change for the team"></textarea></label>
 <div class="nr-actions">{% if article.status != 'rejected' %}<button name="action" value="categorize">Move to category</button>{% endif %}{% if newsroom_user.role in ['admin', 'editor'] %}<button name="action" value="reset" class="secondary">Return to Top Stories</button>{% if article.status != 'rejected' %}<button name="action" value="reject" class="secondary">Hide from readers</button>{% endif %}{% endif %}</div>
 </form>
+{% if newsroom_user.role in ['admin', 'editor'] %}
+<section class="nr-card" id="social-post">
+  <h2>Prepare social post</h2>
+  {% if article.status == 'published' %}
+  <form method="post" class="nr-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="version" value="{{ article.version }}">
+    <label>Unganishwa summary
+      <textarea name="social_summary" rows="4" required maxlength="1200">{{ article.social_summary or '' }}</textarea>
+    </label>
+    <p class="nr-muted">Write a short summary in your own words. Saving publishes it on Unganishwa and prepares drafts for you to copy.</p>
+    <div><button name="action" value="publish_social_summary">Publish summary on Unganishwa</button></div>
+  </form>
+  {% if article.social_summary %}
+    <p><a class="nr-link" href="{{ url_for('shared_story', article_id=article.id) }}">Preview public story ↗</a></p>
+    {% for platform in ['WhatsApp', 'Facebook'] %}
+      {% set share_url = public_site_url ~ url_for('shared_story', article_id=article.id, utm_source=platform|lower, utm_medium='social', utm_campaign='daily_briefing') %}
+      <details>
+        <summary>{{ platform }} draft</summary>
+        <label><span>Copy this draft</span><textarea rows="7" readonly>{{ article.title }}
+
+{{ article.social_summary|truncate(180) }}
+
+Source: {{ article.source }}
+Read on Unganishwa: {{ share_url }}</textarea></label>
+      </details>
+    {% endfor %}
+  {% endif %}
+  {% else %}
+  <p class="nr-muted">Assign a category and make the story visible before preparing a social post.</p>
+  {% endif %}
+</section>
+{% endif %}
 <section class="nr-card"><h2>Change history</h2>{% for item in history %}<p><strong>{{ item.actor }}</strong> · {{ item.action }} · {{ item.old_topic or 'Top Stories' }} → {{ item.new_topic or 'Top Stories' }}<br><small class="nr-muted">{{ item.created_at|east_africa_time }} EAT (UTC+3) · {{ 'Categorized' if item.new_status == 'published' else item.new_status|capitalize }}</small>{% if item.note %}<br>{{ item.note }}{% endif %}</p>{% else %}<p class="nr-muted">No category changes yet.</p>{% endfor %}</section>
 {% endblock %}
