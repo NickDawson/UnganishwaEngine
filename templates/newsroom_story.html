@@ -12,14 +12,18 @@
 <section class="nr-card" id="social-post">
   <h2>Prepare social post</h2>
   {% if article.status == 'published' %}
-  <form method="post" class="nr-form">
+  <p role="status" class="nr-muted" id="social-message"></p>
+  <form method="post" class="nr-form" id="prepare-social-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="version" value="{{ article.version }}">
     <label>Unganishwa summary
       <textarea name="social_summary" rows="4" required maxlength="1200">{{ article.social_summary or '' }}</textarea>
     </label>
-    <p class="nr-muted">Write a short summary in your own words. Saving publishes it on Unganishwa and prepares drafts for you to copy.</p>
-    <div><button name="action" value="publish_social_summary">Publish summary on Unganishwa</button></div>
+    <p class="nr-muted">Generate a Kiswahili draft with Ollama or write your own. Review the facts before publishing the summary and copying the social post.</p>
+    <div class="nr-actions">
+      <button type="button" class="secondary" data-social-generate="{{ url_for('newsroom.social_draft', article_id=article.id) }}">Generate summary with Ollama</button>
+      <button name="action" value="publish_social_summary">Publish summary on Unganishwa</button>
+    </div>
   </form>
   {% if article.social_summary %}
     <p><a class="nr-link" href="{{ url_for('shared_story', article_id=article.id) }}">Preview public story ↗</a></p>
@@ -27,12 +31,13 @@
       {% set share_url = public_site_url ~ url_for('shared_story', article_id=article.id, utm_source=platform|lower, utm_medium='social', utm_campaign='daily_briefing') %}
       <details>
         <summary>{{ platform }} draft</summary>
-        <label><span>Copy this draft</span><textarea rows="7" readonly>{{ article.title }}
+        <label><span>{{ platform }} post</span><textarea rows="7" readonly>{{ article.title }}
 
 {{ article.social_summary|truncate(180) }}
 
 Source: {{ article.source }}
 Read on Unganishwa: {{ share_url }}</textarea></label>
+        <button type="button" class="secondary" data-social-copy>Copy {{ platform }} post</button>
       </details>
     {% endfor %}
   {% endif %}
@@ -40,6 +45,53 @@ Read on Unganishwa: {{ share_url }}</textarea></label>
   <p class="nr-muted">Assign a category and make the story visible before preparing a social post.</p>
   {% endif %}
 </section>
+{% if article.status == 'published' %}
+<script>
+  const socialPost = document.getElementById('social-post');
+  const socialForm = document.getElementById('prepare-social-form');
+  const socialMessage = document.getElementById('social-message');
+  const generate = socialForm.querySelector('[data-social-generate]');
+
+  generate.addEventListener('click', async () => {
+    const field = socialForm.elements.social_summary;
+    if (field.value.trim() && !window.confirm('Replace the text in this form with a new Ollama draft?')) return;
+    const previous = field.value;
+    generate.disabled = true;
+    socialMessage.textContent = 'Preparing draft…';
+    try {
+      const body = new FormData();
+      body.set('csrf_token', socialForm.elements.csrf_token.value);
+      const response = await fetch(generate.dataset.socialGenerate, { method: 'POST', body });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not prepare the draft.');
+      if (field.value !== previous) {
+        socialMessage.textContent = 'Your summary changed while Ollama was working. Your edits were kept.';
+        return;
+      }
+      field.value = result.summary;
+      socialMessage.textContent = 'Draft ready. Review it before publishing.';
+    } catch (error) {
+      socialMessage.textContent = error.message || 'Could not prepare the draft.';
+    } finally {
+      generate.disabled = false;
+    }
+  });
+
+  socialPost.querySelectorAll('[data-social-copy]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const field = button.closest('details').querySelector('textarea');
+      try {
+        await navigator.clipboard.writeText(field.value);
+        socialMessage.textContent = 'Post copied.';
+      } catch {
+        field.focus();
+        field.select();
+        socialMessage.textContent = 'Post selected. Use your device’s Copy command.';
+      }
+    });
+  });
+</script>
+{% endif %}
 {% endif %}
 <section class="nr-card"><h2>Change history</h2>{% for item in history %}<p><strong>{{ item.actor }}</strong> · {{ item.action }} · {{ item.old_topic or 'Top Stories' }} → {{ item.new_topic or 'Top Stories' }}<br><small class="nr-muted">{{ item.created_at|east_africa_time }} EAT (UTC+3) · {{ 'Categorized' if item.new_status == 'published' else item.new_status|capitalize }}</small>{% if item.note %}<br>{{ item.note }}{% endif %}</p>{% else %}<p class="nr-muted">No category changes yet.</p>{% endfor %}</section>
 {% endblock %}

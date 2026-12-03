@@ -451,6 +451,12 @@ class NewsroomTests(unittest.TestCase):
         self.assertEqual(queue.status_code, 200)
         self.assertIn(admin_url + '#social-post', queue.text)
         self.assertIn('Prepare social post', queue.text)
+        with patch('editorial.ollama_result', return_value={'summary': 'Muhtasari mfupi wa habari.'}) as ollama:
+            result = self.client.post(admin_url + '/social-draft', data={'csrf_token': token})
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json['summary'], 'Muhtasari mfupi wa habari.')
+        ollama.assert_called_once()
+        self.assertEqual(self.client.get(public_url).status_code, 404)
         summary = 'An original Unganishwa summary with context for readers.'
         self.assertEqual(self.client.post(admin_url, data={
             'csrf_token': token, 'version': article['version'] + 1,
@@ -464,6 +470,7 @@ class NewsroomTests(unittest.TestCase):
             self.assertIn(self.module.PUBLIC_SITE_URL + public_url, draft)
             self.assertIn(f'utm_source={platform}', draft)
         self.assertEqual(len(drafts), 2)
+        self.assertIsNotNone(details.select_one('#social-post button[data-social-copy]'))
 
         public = self.app.test_client()
         response = public.get(public_url + '?utm_source=whatsapp')
