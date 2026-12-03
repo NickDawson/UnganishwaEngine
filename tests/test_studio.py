@@ -49,7 +49,7 @@ class StudioTests(unittest.TestCase):
         self.client = self.app.test_client()
         self.room = self.studio.room
         with self.room.db() as db:
-            for table in ('studio_visits', 'studio_assets', 'studio_events', 'studio_posts',
+            for table in ('studio_visits', 'studio_assets', 'studio_events', 'studio_posts', 'news_article_subcategories',
                           'newsroom_articles', 'newsroom_users'):
                 self.room.sql(db, f'DELETE FROM {table}')
             for country, key in (('tanzania', 'a'), ('kenya', 'b')):
@@ -102,6 +102,54 @@ class StudioTests(unittest.TestCase):
     def schedule(self, page, mode='manual'):
         local = datetime.now(self.studio.timezone) - timedelta(minutes=1)
         self.action(page, 'schedule', mode=mode, due_at=local.strftime('%Y-%m-%dT%H:%M'))
+
+    def test_taxonomy_catalog_editor_assignment_and_public_filters(self):
+        catalog = self.client.get('/api/v1/topics').json
+        self.assertEqual(len(catalog['categories']), 14)
+        business = next(row for row in catalog['categories'] if row['key'] == 'Business')
+        self.assertEqual((business['id'], business['slug'], business['sw']),
+                         ('CAT-004', 'business-economy', 'Biashara na Uchumi'))
+        tags = {row['slug']: row['id'] for row in business['children']}
+        admin_url = '/admin/news/' + 'a' * 64
+        self.assertIn('Subcategories', self.client.get(admin_url).text)
+        assigned = self.client.post(admin_url, data={
+            'csrf_token': self.token(), 'version': '1', 'action': 'subcategories',
+            'subcategory': [tags['fintech'], tags['investment']],
+        })
+        self.assertEqual(assigned.status_code, 303)
+        path = '/news/tanzania/business-economy/fintech'
+        page = self.client.get(path)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(COPY['headline'], page.text)
+        endpoint = '/api/v1/articles?country=tanzania&topic=Business&subcategory=fintech'
+        self.assertEqual(self.client.get(endpoint).json['pagination']['total'], 1)
+        self.assertEqual(self.client.get('/api/v1/articles?topic=Sports&subcategory=fintech').status_code, 400)
+        archived = self.client.post('/admin/taxonomy/', data={
+            'csrf_token': self.token(), 'id': tags['fintech'], 'en': 'Fintech',
+            'sw': 'Teknolojia ya Fedha', 'status': 'archived',
+        })
+        self.addCleanup(self.restore_fintech)
+        self.assertEqual(archived.status_code, 303)
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(self.client.get('/news/tanzania/business').status_code, 200)
+        self.assertIn('archived', self.client.get('/admin/taxonomy/').text)
+        with self.room.db() as db:
+            self.assertIn(tags['fintech'], self.room.taxonomy.tags(db, 'a' * 64))
+
+    def restore_fintech(self):
+        with self.room.db() as db:
+            self.room.sql(db, "UPDATE news_subcategories SET status = 'active' WHERE id = 'business-economy/fintech'")
+            self.room.sql(db, "DELETE FROM news_article_subcategories WHERE article_id = ?", ('a' * 64,))
+
+    def test_taxonomy_ingestion_auto_tags_existing_category(self):
+        with patch.dict(os.environ, {'NEWS_AUTO_CATEGORIZE': 'local'}):
+            self.room.ingest({'country': 'tanzania', 'source_name': 'Test publisher'}, [{
+                'title': 'Fintech investment expands local payment services',
+                'summary': 'The company offers mobile money services.',
+                'link': 'https://example.com/fintech-investment',
+            }])
+        endpoint = '/api/v1/articles?country=tanzania&topic=Business&subcategory=fintech'
+        self.assertEqual(self.client.get(endpoint).json['pagination']['total'], 1)
 
     def test_editorial_to_assisted_publication_and_attribution(self):
         page = self.create(kind='carousel')

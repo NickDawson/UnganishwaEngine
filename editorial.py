@@ -17,6 +17,8 @@ from bs4 import BeautifulSoup
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from categorization import classification_actor, classify, ollama_result
+from newsroom_taxonomy import NewsTaxonomy
+from taxonomy import LABELS
 
 ROLES = {'admin': 'Administrator', 'editor': 'Editor (categorize and moderate)',
          'categorizer': 'Categorizer (assign categories)'}
@@ -59,6 +61,7 @@ class Newsroom:
         }
         self.collect_source = None
         self.init_schema()
+        self.taxonomy = NewsTaxonomy(app, self)
         bp = Blueprint('newsroom', __name__)
         bp.add_url_rule('/admin/news', view_func=self.inbox)
         bp.add_url_rule('/admin/social-posts', endpoint='social_posts', view_func=self.inbox)
@@ -108,6 +111,7 @@ class Newsroom:
                         tuple([topic, categorizer, timestamp, timestamp, row['id']] + params))
                     if cursor.rowcount != 1:
                         continue
+                    self.taxonomy.auto_tag(db, row['id'], topic, row['title'], row['summary'])
                     self.sql(db, '''INSERT INTO newsroom_audit
                         (id, article_id, actor, action, old_status, new_status, old_topic, new_topic, note, created_at)
                         VALUES (?, ?, ?, 'auto_categorize', 'uncategorized', 'published', NULL, ?, ?, ?)''',
@@ -286,6 +290,8 @@ class Newsroom:
                     (topic, status, categorizer if topic else None,
                      timestamp if topic else None, timestamp, int(bool(topic)), identity))
                 if cursor.rowcount == 1:
+                    if topic:
+                        self.taxonomy.auto_tag(db, identity, topic, title, summary)
                     self.sql(db, '''INSERT INTO newsroom_audit
                         (id, article_id, actor, action, old_status, new_status, old_topic, new_topic, note, created_at)
                         VALUES (?, ?, ?, ?, 'uncategorized', ?, NULL, ?, ?, ?)''',
@@ -293,7 +299,7 @@ class Newsroom:
                          status, topic, note, timestamp))
         return inserted
 
-    def public_article_page(self, country, topic, page=1, query='', per_page=20):
+    def public_article_page(self, country, topic, page=1, query='', per_page=20, subcategory=None):
         """Fetch only the requested page, including matching archive metadata."""
         where = " WHERE status IN ('uncategorized', 'published')"
         params = []
@@ -303,6 +309,11 @@ class Newsroom:
         if topic != 'Top Stories':
             where += " AND status = 'published' AND topic = ?"
             params.append(topic)
+        if subcategory:
+            where += """ AND EXISTS (SELECT 1 FROM news_article_subcategories t
+                JOIN news_subcategories s ON s.id = t.subcategory_id
+                WHERE t.article_id = newsroom_articles.id AND s.id = ? AND s.status = 'active')"""
+            params.append(subcategory)
         if query:
             escaped = query.lower().replace('!', '!!').replace('%', '!%').replace('_', '!_')
             where += " AND (LOWER(title) LIKE ? ESCAPE '!' OR LOWER(summary) LIKE ? ESCAPE '!')"
@@ -440,6 +451,27 @@ class Newsroom:
                         abort(409, 'Reload and confirm that the story is categorized before publishing.')
                     flash('Unganishwa summary published. The social drafts are ready.')
                     return redirect(url_for('newsroom.story', article_id=article_id) + '#social-post')
+                if action == 'subcategories':
+                    if article['status'] != 'published' or not article['topic']:
+                        abort(409, 'Choose a primary category first.')
+                    selected = set(request.form.getlist('subcategory'))
+                    available = {row['id'] for row in self.taxonomy.children(db, article['topic'])}
+                    if not selected <= available:
+                        abort(400, 'Choose active subcategories in this category.')
+                    current = self.taxonomy.tags(db, article_id)
+                    selected |= current - available
+                    changed = self.sql(db, """UPDATE newsroom_articles SET version = version + 1, updated_at = ?
+                        WHERE id = ? AND version = ?""", (now(), article_id, version))
+                    if not changed.rowcount:
+                        abort(409, 'Someone changed this article. Reload before saving.')
+                    self.taxonomy.replace(db, article_id, selected)
+                    self.sql(db, """INSERT INTO newsroom_audit
+                        (id, article_id, actor, action, old_status, new_status, old_topic, new_topic, note, created_at)
+                        VALUES (?, ?, ?, 'subcategories', 'published', 'published', ?, ?, ?, ?)""",
+                             (secrets.token_hex(16), article_id, user['username'], article['topic'],
+                              article['topic'], 'Added: ' + ', '.join(sorted(selected - current)) +
+                              ' | Removed: ' + ', '.join(sorted(current - selected)), now()))
+                    return redirect(url_for('newsroom.story', article_id=article_id), code=303)
                 new_status = {'categorize': 'published', 'reject': 'rejected', 'reset': 'uncategorized'}.get(action)
                 if not new_status:
                     abort(400)
@@ -467,13 +499,18 @@ class Newsroom:
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
                     (secrets.token_hex(16), article_id, user['username'], action, article['status'],
                      new_status, article['topic'], topic, note, now()))
+                if topic != article['topic']:
+                    self.taxonomy.replace(db, article_id, set())
                 flash('Article updated successfully.')
                 return redirect(url_for('newsroom.story', article_id=article_id))
+            subcategories = self.taxonomy.children(db, article['topic']) if article['topic'] else []
+            selected_tags = self.taxonomy.tags(db, article_id)
             history = self.sql(db, 'SELECT * FROM newsroom_audit WHERE article_id = ? ORDER BY created_at DESC',
                                (article_id,)).fetchall()
         return render_template('newsroom_story.html', article=article, history=history,
                                categories=self.categories if user['role'] == 'admin' else user['categories'],
-                               countries=self.countries)
+                               countries=self.countries, labels=LABELS,
+                               subcategories=subcategories, selected_tags=selected_tags)
 
     def social_draft(self, article_id):
         user = self.current_user()

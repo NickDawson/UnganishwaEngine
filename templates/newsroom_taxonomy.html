@@ -1,0 +1,39 @@
+{% extends 'newsroom_base.html' %}
+{% block title %}News taxonomy{% endblock %}
+{% block newsroom_content %}
+<h1>News taxonomy</h1>
+<form method="post" class="nr-card nr-form">
+  <h2>Add a subcategory</h2>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="status" value="active">
+  <div class="nr-grid">
+    <label>Primary category<select name="parent">{% for code, key, slug, en, sw in categories %}<option value="{{ key }}">{{ en }}</option>{% endfor %}</select></label>
+    <label>English name<input name="en" required maxlength="100"></label>
+    <label>Kiswahili name<input name="sw" required maxlength="100"></label>
+    <button>Create subcategory</button>
+  </div>
+</form>
+{% for code, key, slug, en, sw in categories %}
+<details class="nr-card">
+  <summary>{{ en }} · {{ sw }}</summary>
+  {% for row in subcategories if row.parent == key %}
+  <form method="post" class="nr-grid" style="margin-top:14px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="id" value="{{ row.id }}">
+    <label>English name<input name="en" value="{{ row.en }}" required maxlength="100"></label>
+    <label>Kiswahili name<input name="sw" value="{{ row.sw }}" required maxlength="100"></label>
+    <label>Status<select name="status">{% for status in ('active', 'inactive', 'archived') %}
+      <option value="{{ status }}" {% if row.status == status %}selected{% endif %}>{{ status|capitalize }}</option>
+    {% endfor %}</select></label>
+    <button>Save</button>
+  </form>
+  {% endfor %}
+</details>
+{% endfor %}
+<section class="nr-card">
+  <h2>Taxonomy history</h2>
+  {% for event in history %}
+  <p>{{ event.actor }} · {{ event.action }} · {{ event.detail }} · {{ event.created_at|east_africa_time }}</p>
+  {% else %}<p>No administrator changes yet.</p>{% endfor %}
+</section>
+{% endblock %}

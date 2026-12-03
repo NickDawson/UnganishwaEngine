@@ -8,7 +8,8 @@ from translation import (COUNTRY_LANGUAGES, LANGUAGES, resolve_language,
 
 
 def register_api(app, countries, topics, load_articles, deduplicate_articles,
-                 cors_origin='*', get_db=None, execute_sql=None, database_path=None):
+                 cors_origin='*', get_db=None, execute_sql=None, database_path=None, *,
+                 taxonomy=None, article_page=None):
     def api_article(article):
         return {
             'title': article.get('title', ''),
@@ -55,7 +56,7 @@ def register_api(app, countries, topics, load_articles, deduplicate_articles,
     def api_topics():
         if request.method == 'OPTIONS':
             return ('', 204)
-        return jsonify({'topics': topics})
+        return jsonify({'topics': topics, **({'categories': taxonomy()} if taxonomy else {})})
 
     @app.route('/api/v1/articles', methods=['GET', 'OPTIONS'])
     def api_articles():
@@ -77,18 +78,31 @@ def register_api(app, countries, topics, load_articles, deduplicate_articles,
         if language is None:
             return jsonify({'error': 'Unsupported language for this country',
                             'available': ['Original', *COUNTRY_LANGUAGES[country]]}), 400
-        articles = load_articles(country, topic)
-        total = len(articles)
-        start = (page - 1) * limit
+        subcategory = request.args.get('subcategory')
+        filters = {'country': country, 'topic': topic, 'language': language}
+        if subcategory:
+            category = next((item for item in taxonomy() if item['key'] == topic), None) if taxonomy else None
+            selected = next((item for item in category['children'] if item['slug'] == subcategory), None) if category else None
+            if not selected or not article_page:
+                return jsonify({'error': 'Unsupported subcategory for this topic'}), 400
+            articles, total, actual_page, _, _ = article_page(country, topic, page, per_page=limit,
+                                                              subcategory=selected['id'])
+            batch = articles if page == actual_page else []
+            filters['subcategory'] = subcategory
+        else:
+            articles = load_articles(country, topic)
+            total = len(articles)
+            start = (page - 1) * limit
+            batch = articles[start:start + limit]
         try:
-            translated = translate_articles(articles[start:start + limit], language)
+            translated = translate_articles(batch, language)
         except TranslationUnavailable:
             return jsonify({'error': 'Translation temporarily unavailable',
                             'code': 'translation_unavailable'}), 503
         return jsonify({
             'data': [api_article(article) for article in translated],
             'pagination': api_pagination(page, limit, total),
-            'filters': {'country': country, 'topic': topic, 'language': language},
+            'filters': filters,
         })
 
     @app.route('/api/v1/search', methods=['GET', 'OPTIONS'])

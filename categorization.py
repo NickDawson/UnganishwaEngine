@@ -10,6 +10,12 @@ import requests
 
 logger = logging.getLogger(__name__)
 TERMS = {
+    'Politics & Governance': 'political party|public policy|general election|uchaguzi mkuu|electoral commission|tume ya uchaguzi|sera za umma|vyama vya siasa',
+    'Education': 'scholarship|university admissions|school curriculum|ufadhili wa masomo|mtaala wa shule|udahili wa vyuo',
+    'Lifestyle & Culture': 'fashion week|cultural heritage|book review|maonesho ya mitindo|urithi wa utamaduni|uhakiki wa vitabu',
+    'Travel & Tourism': 'tourism|travel guide|airline route|utalii|mwongozo wa safari|vivutio vya utalii',
+    'Environment & Climate': 'climate change|renewable energy|biodiversity|mabadiliko ya tabianchi|nishati jadidifu|uhifadhi wa mazingira',
+    'Society & Community': 'human rights|community development|youth unemployment|haki za binadamu|maendeleo ya jamii|ukosefu wa ajira kwa vijana',
     'Sports': 'football|soccer|basketball|cricket|tournament|league|coach|striker|goals|soka|mpira|ligi|mabao|kocha|mshambuliaji|michezo|kombe',
     'Business': 'economy|inflation|bank|banks|investment|investors|trade|exports|stocks|revenue|uchumi|mfumuko wa bei|benki|uwekezaji|wawekezaji|biashara|mapato|hisa',
     'Technology': 'software|cybersecurity|artificial intelligence|smartphone|internet|tech|digital|teknolojia|kidijitali|mtandao wa intaneti|akili bandia|programu',
@@ -31,6 +37,11 @@ HEADLINE_TERMS = {
     'National': 'bunge|mbunge|wabunge|katiba|uchaguzi|mahakama|serikali|huduma za ardhi|kliniki ya ardhi|kuzama kwa boti|parliament|elections|judiciary|airport|disaster',
     'World': 'umoja wa mataifa|united nations|ceasefire|kidiplomasia|diplomacy|uhusiano wa kimataifa',
 }
+for category in ('Politics & Governance', 'Education', 'Lifestyle & Culture',
+                 'Travel & Tourism', 'Environment & Climate', 'Society & Community'):
+    HEADLINE_TERMS[category] = TERMS[category]
+HEADLINE_TERMS['Business'] += '|fintech|mobile money|fedha kwa simu'
+
 EXTRA_TERMS = {
     'Business': 'mikopo|mkopo|wajasiriamali|ujasiriamali|wafanyabiashara|wakulima|kilimo|korosho|madini|wachimbaji|viwanda|kiuchumi|mafuta na gesi|loans|loan|farmers|agriculture|mining|economics|ceos',
     'Health': 'magonjwa|matibabu|nhif|bima ya afya|diseases|medical|healthcare',
@@ -42,6 +53,13 @@ for category, extra in EXTRA_TERMS.items():
 
 
 CATEGORY_GUIDE = {
+    'Politics & Governance': 'Elections, political parties, governance, diplomacy and public policy.',
+    'Education': 'Schools, universities, scholarships and education policy.',
+    'Lifestyle & Culture': 'Fashion, food, arts, heritage, books and relationships.',
+    'Travel & Tourism': 'Destinations, hotels, airlines, tourism investment and travel guides.',
+    'Environment & Climate': 'Climate, conservation, agriculture, renewable energy and water.',
+    'Society & Community': 'Human rights, youth, women, employment and community development.',
+
     'Business': 'Economy, banking, trade, jobs, companies and commercial agriculture.',
     'Technology': 'Software, telecoms, digital infrastructure, cybersecurity and data governance.',
     'Entertainment': 'Music, film, TV, performing arts and celebrity news.',

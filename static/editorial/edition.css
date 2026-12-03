@@ -293,3 +293,7 @@
 .public-language { display: flex; align-items: center; gap: 8px; }
 .public-language label { font-size: .85rem; font-weight: 700; }
 .public-language select { min-height: 40px; max-width: 100%; }
+
+.edition-topics { flex-wrap: wrap; column-gap: clamp(12px, 2vw, 24px); row-gap: 0; }
+.edition-subtopics { border-top: 0; }
+.edition-subtopics a { font-weight: 600; }

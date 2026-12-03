@@ -411,3 +411,12 @@ Official references are available from [Meta Pages](https://developers.facebook.
 - Run `python -m unittest discover -s tests`. Studio tests use isolated SQLite files, real media rendering, and mocked outbound social requests. A configured PostgreSQL environment and authorized provider test accounts are needed for deployment-side verification.
 
 Local verification passed all 52 tests, including both publishing paths with mocked providers and real PNG, ZIP and MP4 output. Live provider publishing and PostgreSQL deployment verification require the corresponding accounts and runtime.
+
+## News categories and subcategories
+
+The newsroom and public API share 14 primary categories with stable IDs and English and Kiswahili labels. Existing category keys (for example, `Business`) and country URLs (for example, `/news/tanzania/business`) are still accepted. New taxonomy slugs such as `/news/tanzania/business-economy` are also accepted. Browse a subcategory at a country URL such as `/news/tanzania/business-economy/fintech`.
+
+- Administrators manage bilingual subcategory names and visibility under **Administration → News taxonomy**. Each slug is assigned at creation. Inactivating or archiving a subcategory hides it from discovery and preserves its article assignments.
+- Staff can select multiple subcategories on a story after assigning its primary category. Existing country and category permissions apply. Edits are recorded in the story history. New articles and the existing `categorize-news --apply` workflow add subcategories automatically when explicit evidence is available. Previously assigned primary categories are retained.
+- `GET /api/v1/topics` exposes the tree in a new `categories` field alongside the legacy `topics` array. `GET /api/v1/articles?country=tanzania&topic=Business&subcategory=fintech` filters by a subcategory slug under the requested primary category.
+- The app installs and seeds the taxonomy tables at startup on the configured newsroom database. CMS label and visibility edits are retained across restarts.

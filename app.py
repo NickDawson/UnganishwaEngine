@@ -18,6 +18,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from api import register_api
 from editorial import Newsroom
 from distribution import Studio
+from taxonomy import TOPICS, TOPIC_ALIASES, localized_labels, slugify
 from websub import WebSub
 from ingestion import download, feed_articles
 from visitor_geo import visitor_country
@@ -87,10 +88,8 @@ COUNTRIES = {
     'south-sudan': {'name': 'South Sudan', 'code': 'SS', 'accent': 'gold'},
 }
 
-TOPICS = ['Top Stories', 'World', 'National', 'Business', 'Technology',
-          'Entertainment', 'Sports', 'Science', 'Health']
-TOPIC_SLUGS = {topic: re.sub(r'[^a-z0-9]+', '-', topic.lower()).strip('-') for topic in TOPICS}
-SLUG_TOPICS = {slug: topic for topic, slug in TOPIC_SLUGS.items()}
+TOPIC_SLUGS = {topic: slugify(topic) for topic in TOPICS}
+SLUG_TOPICS = TOPIC_ALIASES
 
 INFO_PAGES = {
     'about': {'title': 'About Unganishwa', 'intro': 'Unganishwa brings trusted East African reporting into one clear, reader-friendly briefing.', 'sections': [('Our purpose', 'We help readers follow the stories shaping Tanzania, Kenya, Uganda, Rwanda and Burundi without losing the local context.'), ('How it works', 'Our platform collects stories from reviewed publishers, organises them by region and topic, and always links readers to the original report.'), ('Our standard', 'Clarity, source transparency and regional relevance guide how stories appear on Unganishwa.')]},
@@ -648,12 +647,13 @@ def index():
 
 
 @app.route('/news/<country>/<topic_slug>', methods=['GET', 'POST'])
-def edition(country, topic_slug):
+@app.route('/news/<country>/<topic_slug>/<subcategory_slug>', methods=['GET', 'POST'])
+def edition(country, topic_slug, subcategory_slug=None):
     country = country.lower()
     topic = SLUG_TOPICS.get(topic_slug.lower())
     if country not in COUNTRIES or not topic:
         abort(404)
-    return render_edition(country, topic, g.public_language)
+    return render_edition(country, topic, g.public_language, subcategory_slug)
 
 
 @app.before_request
@@ -704,12 +704,21 @@ def render_public_page(template, **context):
     return localize_public_page(html, g.public_language, original)
 
 
-def render_edition(country, topic, language='Original'):
+def render_edition(country, topic, language='Original', subcategory_slug=None):
     language = resolve_language(country, language) or 'Original'
     query = request.args.get('q', '').strip()[:200]
+    with newsroom.db() as db:
+        children = newsroom.taxonomy.children(db, topic) if topic != 'Top Stories' else []
+    selected = next((row for row in children if row['slug'] == subcategory_slug), None)
+    if subcategory_slug and not selected:
+        abort(404)
+    label_language = 'sw' if language == 'Kiswahili' else 'en'
+    labels = localized_labels(language)
+    heading = selected[label_language] if selected else labels[topic]
     page_size = 9
     articles, total, page, pages, latest = newsroom.public_article_page(
-        country, topic, requested_page(), query, per_page=page_size)
+        country, topic, requested_page(), query, per_page=page_size,
+        subcategory=selected['id'] if selected else None)
     updated = east_africa_time(latest) if latest else None
     values = {field: '' for field in ('name', 'country', 'email', 'comment')}
     errors = {}
@@ -724,13 +733,15 @@ def render_edition(country, topic, language='Original'):
     received = session.pop('home_feedback_received', False) if request.method == 'GET' else False
     pagination = page_links(page, pages, country=country, topic=topic, language=language, q=query)
     language_urls, original_url = public_language_links(
-        country, 'edition', {'country': country, 'topic_slug': TOPIC_SLUGS[topic], 'page': page, 'q': query})
+        country, 'edition', {'country': country, 'topic_slug': TOPIC_SLUGS[topic], 'subcategory_slug': subcategory_slug, 'page': page, 'q': query})
     country_name = COUNTRIES[country]['name']
     canonical_path = '/' if country == 'tanzania' and topic == 'Top Stories' else f'/news/{country}/{TOPIC_SLUGS[topic]}'
+    if selected:
+        canonical_path += '/' + selected['slug']
     if page > 1:
         canonical_path += f'?page={page}'
     seo_title = ('Unganishwa | East Africa News and Daily Briefings' if canonical_path == '/'
-                 else f'{country_name} {topic} News | Unganishwa')
+                 else f'{heading} · {country_name} | Unganishwa')
     seo_description = (f'Latest {topic.lower()} news from {country_name}, curated from trusted East African publishers. '
                        'Read a clear daily briefing and visit the original sources.')
     item_list = {'@context': 'https://schema.org', '@type': 'ItemList',
@@ -744,7 +755,9 @@ def render_edition(country, topic, language='Original'):
                            language_urls=language_urls,
                            values=values, errors=errors, received=received,
                            country_info=COUNTRIES[country], countries=COUNTRIES,
-                           topics=TOPICS, topic=topic, language=language,
+                           topics=TOPICS, topic=topic, language=language, topic_labels=labels,
+                           topic_heading=heading, subcategories=children, subcategory_slug=subcategory_slug,
+                           label_language=label_language,
                            interests=['Top Stories', 'Business', 'Technology'],
                            updated=updated, topic_slugs=TOPIC_SLUGS,
                            seo_title=seo_title, seo_description=seo_description,
@@ -994,7 +1007,8 @@ studio = Studio(app, newsroom, PUBLIC_SITE_URL)
 
 
 register_api(app, COUNTRIES, TOPICS, load_articles, deduplicate_articles,
-             API_CORS_ORIGIN, get_db, execute_sql, DATABASE)
+             API_CORS_ORIGIN, get_db, execute_sql, DATABASE,
+             taxonomy=newsroom.taxonomy.taxonomy, article_page=newsroom.public_article_page)
 
 
 if __name__ == '__main__':

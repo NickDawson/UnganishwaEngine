@@ -24,11 +24,11 @@
         <label for="edition-country">Country</label>
         <select id="edition-country" onchange="location.href=this.value">
           {% for key, info in countries.items() %}
-          <option value="{{ url_for('edition', country=key, topic_slug=topic_slugs[topic], language=language) }}#briefing" {% if key == country %}selected{% endif %}>{{ info.name }}</option>
+          <option value="{{ url_for('edition', country=key, topic_slug=topic_slugs[topic], subcategory_slug=subcategory_slug, language=language) }}#briefing" {% if key == country %}selected{% endif %}>{{ info.name }}</option>
           {% endfor %}
         </select>
       </div>
-      <form class="edition-find" method="get" action="{{ url_for('edition', country=country, topic_slug=topic_slugs[topic]) }}#briefing">
+      <form class="edition-find" method="get" action="{{ url_for('edition', country=country, topic_slug=topic_slugs[topic], subcategory_slug=subcategory_slug) }}#briefing">
         <input type="hidden" name="language" value="{{ language }}">
         <label class="edition-visually-hidden" for="edition-query">Search this edition</label>
         <input id="edition-query" type="search" name="q" value="{{ query }}" maxlength="200" placeholder="Search stories">
@@ -37,13 +37,21 @@
     </div>
     <nav class="edition-topics" aria-label="News topics">
       {% for item in topics %}
-      <a href="{{ url_for('edition', country=country, topic_slug=topic_slugs[item], language=language) }}#briefing" {% if item == topic %}aria-current="page"{% endif %}>{{ item }}</a>
+      <a href="{{ url_for('edition', country=country, topic_slug=topic_slugs[item], language=language) }}#briefing" {% if item == topic %}aria-current="page"{% endif %}>{{ topic_labels[item] }}</a>
       {% endfor %}
     </nav>
+    {% if subcategories %}
+    <nav class="edition-topics edition-subtopics" aria-label="News subcategories">
+      <a href="{{ url_for('edition', country=country, topic_slug=topic_slugs[topic], language=language) }}#briefing" {% if not subcategory_slug %}aria-current="page"{% endif %}>{{ 'Zote' if label_language == 'sw' else 'All' }}</a>
+      {% for child in subcategories %}
+      <a href="{{ url_for('edition', country=country, topic_slug=topic_slugs[topic], subcategory_slug=child.slug, language=language) }}#briefing" {% if child.slug == subcategory_slug %}aria-current="page"{% endif %}>{{ child[label_language] }}</a>
+      {% endfor %}
+    </nav>
+    {% endif %}
     <div class="edition-heading">
       <div>
         <p>{{ country_info.name }} · {{ language }}</p>
-        <h2 class="edition-section-title">{{ 'Search results' if query else topic }}</h2>
+        <h2 class="edition-section-title">{{ 'Search results' if query else topic_heading }}</h2>
       </div>
       <small>{{ total }} {{ 'story' if total == 1 else 'stories' }}{% if updated %} · Updated {{ updated }} EAT{% elif not total %} · Awaiting news{% endif %}</small>
     </div>
