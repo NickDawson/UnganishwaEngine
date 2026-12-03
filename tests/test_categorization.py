@@ -70,3 +70,24 @@ class ClassificationTests(unittest.TestCase):
         self.assertIsNone(classify('Football league', 'Coach', 'tanzania', list(TERMS))[0])
         post.assert_not_called()
 
+
+
+    @patch.dict(os.environ, {'NEWS_AUTO_CATEGORIZE': 'ollama', 'NEWS_CATEGORY_MODEL': 'qwen2.5:1.5b'})
+    @patch('categorization.ollama_result')
+    def test_ollama_broad_categories_yield_to_clear_specific_headlines(self, classify_with_ollama):
+        classify_with_ollama.return_value = {
+            'category': 'World', 'confidence': .95, 'reason': 'Several countries are involved',
+        }
+        cases = [
+            ('Kenya data audits for East African companies', 'Technology'),
+            ('Serikali yatangaza mikopo kwa wakulima', 'Business'),
+            ('Football league returns across East Africa', 'Sports'),
+            ('Scientists announce new astronomy discovery', 'Science'),
+            ('Concert and album release announced', 'Entertainment'),
+            ('Kenya and Uganda launch joint vaccination campaign', 'Health'),
+            ('Germany summons ambassador over embassy damage', 'World'),
+        ]
+        for headline, expected in cases:
+            with self.subTest(headline=headline):
+                self.assertEqual(classify(headline, '', 'tanzania', list(TERMS))[0], expected)
+        self.assertEqual(classify('Kenya data audits', '', 'tanzania', ['World', 'National'])[0], 'World')
