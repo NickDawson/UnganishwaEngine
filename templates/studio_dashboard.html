@@ -1,0 +1,114 @@
+{% extends 'studio_base.html' %}
+{% block studio_content %}
+<h2>{{ sections[section] }}</h2>
+{% if section in ('feed', 'trending') %}
+  {% if section == 'trending' %}
+  <form method="get" class="nr-card nr-filters">
+    <label>Audience <select name="country"><option value="">All countries</option>{% for key in countries %}<option value="{{ key }}" {% if request.args.get('country') == key %}selected{% endif %}>{{ key|capitalize }}</option>{% endfor %}</select></label>
+    <label>Topic <select name="topic"><option value="">All topics</option>{% for topic in topics %}<option {% if request.args.get('topic') == topic %}selected{% endif %}>{{ topic }}</option>{% endfor %}</select></label>
+    <button type="submit">Rank stories</button>
+  </form>
+  <p class="nr-muted">Breaking candidates require editorial verification. Similar reports are grouped in this view.</p>
+  {% endif %}
+  <div class="studio-grid">
+  {% for article in stories %}
+  <article class="nr-card studio-story">
+    <div class="studio-meta"><span class="nr-pill">{{ article.signal }}</span> {{ article.country|capitalize }} · {{ article.topic or 'Uncategorized' }}</div>
+    <h3><a class="nr-link" href="{{ url_for('newsroom.story', article_id=article.id) }}">{{ article.title }}</a></h3>
+    <p>{{ article.source }}{% if section == 'trending' %} · Score {{ '%g'|format(article.score) }}{% endif %}{% if article.duplicates %} · {{ article.duplicates }} similar report{{ 's' if article.duplicates != 1 }}{% endif %}</p>
+    {% if article.social_summary %}
+    <details><summary>Create a distribution draft</summary>
+      <form class="nr-form studio-pane" action="{{ url_for('studio.create') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="article_id" value="{{ article.id }}">
+        <div class="nr-grid">
+          <label>Platform<select name="platform">{% for key, value in platforms.items() %}<option value="{{ key }}">{{ value[0] }}</option>{% endfor %}</select></label>
+          <label>Language<select name="language">{% for key, value in languages.items() %}<option value="{{ key }}">{{ value }}</option>{% endfor %}</select></label>
+          <label>Creative<select name="format">{% for kind in formats %}<option value="{{ kind }}">{{ kind|capitalize }}</option>{% endfor %}</select></label>
+          <label>Campaign<select name="campaign">{% for campaign in campaigns %}<option value="{{ campaign.slug }}">{{ campaign.name }}</option>{% endfor %}</select></label>
+        </div>
+        <div><button>Create draft</button></div>
+      </form>
+    </details>
+    {% else %}
+      <a class="nr-link" href="{{ url_for('newsroom.story', article_id=article.id) }}">Prepare public share summary</a>
+    {% endif %}
+  </article>
+  {% else %}<p class="nr-muted">Published newsroom stories will appear here.</p>{% endfor %}
+  </div>
+{% elif section == 'accounts' %}
+<p class="nr-muted">Live publishing is {{ 'enabled globally' if live else 'disabled' }}. An authorized account and an approved schedule are required for each API send.</p>
+<div class="studio-grid">
+  {% for key, value in platforms.items() %}
+  <article class="nr-card">
+    <h3>{{ value[0] }}</h3>
+    <p><span class="nr-pill">{{ 'API enabled · ' + accounts[key]|join(', ') if accounts[key] else 'Assisted publishing' }}</span></p>
+    {% if key == 'tiktok' %}<p>Publish from the TikTok app after downloading the creative. Direct Post excludes internal tools for accounts the team manages.</p>
+    {% elif key == 'whatsapp' %}<p>Post to Channels in WhatsApp. The Cloud API can send an approved message template to the configured opted-in recipient.</p>
+    {% elif key == 'instagram' %}<p>Download the creative, publish in your authorized account and confirm delivery here.</p>
+    {% elif key == 'youtube' %}<p>Authorized channels can schedule rendered videos for API upload. Assisted publishing supports manual uploads.</p>
+    {% else %}<p>Schedule an assisted post or enable API delivery through deployment settings.</p>{% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% elif section == 'settings' %}
+<section class="nr-card">
+  <h3>Campaigns</h3>
+  <ul>{% for campaign in campaigns %}<li>{{ campaign.name }} <code>{{ campaign.slug }}</code></li>{% endfor %}</ul>
+  {% if newsroom_user.role == 'admin' %}
+  <form action="{{ url_for('studio.campaign') }}" class="nr-filters" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Name<input name="name" maxlength="100" required></label>
+    <label>UTM slug<input name="slug" maxlength="60" pattern="[a-z0-9][a-z0-9-]{0,59}" required></label>
+    <button>Create campaign</button>
+  </form>
+  {% endif %}
+</section>
+{% elif section == 'analytics' %}
+<p class="nr-muted">Posts created in the last 90 days. Visits are counted once per browser, per post, per day. Reach and engagement come from totals entered in published posts.</p>
+<div class="nr-card nr-table-wrap">
+<table class="nr-table">
+  <thead><tr><th>Campaign</th><th>Visits</th><th>Published</th><th>Failed or uncertain</th><th>Reach</th><th>Engagement</th><th>Posts measured</th></tr></thead>
+  <tbody>
+    {% for key, row in stats.campaigns %}<tr><td>{{ key }}</td><td>{{ row.visits }}</td><td>{{ row.published }}</td><td>{{ row.failed }}</td><td>{{ row.reach }}</td><td>{{ row.engagement }}</td><td>{{ row.measured }}</td></tr>
+    {% else %}<tr><td colspan="7">No campaign activity yet.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+<h3>Published post performance</h3>
+<div class="nr-card nr-table-wrap">
+<table class="nr-table">
+  <thead><tr><th>Story</th><th>Platform</th><th>Visits</th><th>Reach</th><th>Engagement</th></tr></thead>
+  <tbody>
+  {% for row in stats.performance %}
+    <tr><td><a class="nr-link" href="{{ url_for('studio.detail', post_id=row.id) }}">{{ row.title }}</a></td><td>{{ platforms[row.platform][0] }}</td><td>{{ row.visits }}</td><td>{{ row.reach if row.reach is not none else '—' }}</td><td>{{ row.engagement if row.engagement is not none else '—' }}</td></tr>
+  {% else %}<tr><td colspan="5">No published posts yet.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+<h3>Recommendations by tracked visits</h3>
+<div class="studio-grid">
+  {% for key, recommendation in stats.recommendations %}
+    <article class="nr-card"><p>{{ platforms[key[0]][0] }} · {{ languages[key[1]] }} · {{ key[2] }}</p><h4>{{ recommendation[0] }}</h4><p>{{ '%.1f'|format(recommendation[1]) }} visits per post across {{ recommendation[2] }} posts</p></article>
+  {% else %}<p class="nr-muted">Recommendations appear after three comparable published posts with at least one tracked visit between them.</p>{% endfor %}
+</div>
+{% else %}
+  {% if section == 'content' %}<p><a class="nr-button" href="{{ url_for('studio.dashboard') }}">Choose a source story</a></p>{% endif %}
+  {% if section == 'calendar' %}<p class="nr-muted">Scheduled times are shown in the studio’s local timezone.</p>{% endif %}
+  <div class="nr-card nr-table-wrap">
+    <table class="nr-table">
+      <thead><tr><th>Story and campaign</th><th>Platform</th><th>Creative</th><th>Status</th><th>Schedule</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><a class="nr-link" href="{{ url_for('studio.detail', post_id=row.id) }}">{{ row.title }}</a><small>{{ row.campaign }}</small></td>
+          <td>{{ platforms[row.platform][0] }}<small>{{ languages[row.language] }}</small></td>
+          <td>{{ row.format|capitalize }}{% if row.has_asset %}<small>Rendered</small>{% endif %}</td>
+          <td><span class="nr-pill {{ row.status }}">{{ row.status|capitalize }}</span>{% if row.error %}<small>{{ row.error }}</small>{% endif %}</td>
+          <td>{{ local(row.due_at) }}{% if row.due_at %}<small>{{ row.mode|capitalize }}{% if row.status == 'scheduled' and row.attempts %} · Retry {{ local(row.next_attempt) }}{% endif %}</small>{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="5">No posts in this view yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

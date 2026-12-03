@@ -220,7 +220,7 @@ class Newsroom:
         session['admin_last_seen'] = time.time()
         admin_only = request.endpoint not in {
             'newsroom.inbox', 'newsroom.story', 'newsroom.add_story', 'newsroom.social_posts', 'newsroom.social_draft', 'admin_logout'}
-        if admin_only and user['role'] != 'admin':
+        if admin_only and request.blueprint != 'studio' and user['role'] != 'admin':
             abort(403)
 
     def can_access(self, user, article):

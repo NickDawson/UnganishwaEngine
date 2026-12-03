@@ -161,17 +161,19 @@ def semantic_category(mode, title, summary, country, categories):
         return None, 'Needs review: AI classification unavailable or invalid.'
 
 
-def ollama_result(instructions, article, schema):
-    model = os.environ.get('NEWS_CATEGORY_MODEL', 'qwen2.5:1.5b').strip()
+def ollama_result(instructions, article, schema, *, model=None, max_tokens=200, think=None):
+    model = (model if model is not None else os.environ.get('NEWS_CATEGORY_MODEL', 'qwen2.5:1.5b')).strip()
     if not model or model.endswith(':cloud') or model.endswith('-cloud'):
         raise ValueError('A local Ollama model is required')
     response = requests.post(
-        'http://127.0.0.1:11434/api/chat', timeout=(3, 25), allow_redirects=False,
+        'http://127.0.0.1:11434/api/chat', timeout=(3, 90 if max_tokens > 200 else 25), allow_redirects=False,
         json={
             'model': model,
             'stream': False,
+            **({'think': think} if think is not None else {}),
             'format': schema,
-            'options': {'temperature': 0, 'num_predict': 200},
+            'options': {'temperature': 0, 'num_predict': max_tokens,
+                        **({'num_ctx': 4096} if max_tokens > 200 else {})},
             'messages': [{'role': 'system', 'content': instructions},
                          {'role': 'user', 'content': article}],
         },

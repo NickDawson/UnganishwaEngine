@@ -1,8 +1,10 @@
 beautifulsoup4
 feedparser
-Flask
+Flask>=3.1,<4
 gunicorn
 psycopg2-binary
 requests
 Scrapy
 geoip2
+Pillow>=11,<13
+imageio-ffmpeg>=0.6,<1

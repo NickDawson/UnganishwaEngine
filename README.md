@@ -362,3 +362,52 @@ attach images to existing stories it still includes. Unganishwa stores the HTTPS
 and the browser loads the image from the publisher. The homepage lead uses the
 text layout when no image is available, it fails to load, or it is smaller than
 800 × 450 pixels.
+
+## Unganishwa Studio
+
+Open **Unganishwa Studio** from the newsroom sidebar at `/admin/studio/`. The ingestion worker, WebSub, mobile API and public editions continue to use the newsroom archive. Studio stores drafts, creatives, schedules and attribution separately in the existing newsroom database.
+
+1. Choose a published story. If it has no public share page, publish its original Unganishwa summary from the newsroom first.
+2. Choose a platform, language, campaign and creative format. Generate a draft with Ollama or enter the seven copy fields manually.
+3. Render a poster, three-slide carousel, story or silent 15-second MP4. Optionally upload a JPEG or PNG you have rights to redistribute and provide a credit. The renderer does not fetch feed images. Video narration is provided as editable script text.
+4. Review the source, copy and creative, then approve and schedule. Editing copy or imagery clears approval. If the newsroom story changes, review and save a fresh draft before publishing.
+5. Use the Publishing Center to confirm assisted publication, view API results or reconcile uncertain deliveries. Keep the supplied tracked URL in the platform’s supported link placement.
+6. Review campaign visits, delivery history, reach and engagement in Analytics. Reach and engagement are staff-entered platform totals. Recommendations use visits per published post and require at least three comparable posts for the platform, language and recommendation.
+
+### Runtime and migration
+
+- Install `requirements.txt`. Pillow renders PNG files and `imageio-ffmpeg` supplies FFmpeg for supported wheels. Set `IMAGEIO_FFMPEG_EXE` to a compatible local FFmpeg binary on other hosts.
+- Start local Ollama on `127.0.0.1:11434` and provision the structured-output model named in `STUDIO_OLLAMA_MODEL` (default `qwen3.5:9b`). Drafting works manually when Ollama is unavailable. Set web and reverse-proxy request timeouts to accommodate generation and MP4 rendering. The supplied Procfile gives Gunicorn 120 seconds.
+- Run `python news_worker.py` for ingestion and `python studio_worker.py` for due schedules. Both use the same deployment environment and database as the web app. The publishing poll defaults to 20 seconds via `STUDIO_POLL_SECONDS`. `STUDIO_TIMEZONE` defaults to `Africa/Dar_es_Salaam`; scheduled times are stored in UTC.
+- Studio applies the versioned SQL in `distribution/migrations/` during app initialization and records it in `studio_schema`. Use `flask --app app routes` to apply and check the migration before starting processes. Back up the existing database and set `DATABASE_URL` or `UNGANISHWA_DATA_DIR` before running it. The schema is compatible with SQLite and PostgreSQL. Keep the deployment’s SQLite directory persistent and shared by web and workers, or use PostgreSQL. Studio creatives are stored in the database and included in backups. The older SQLite-to-PostgreSQL importer predates Studio and does not transfer its tables.
+- Set a shared, persistent `FLASK_SECRET_KEY` and the public HTTPS origin via `PUBLIC_SITE_URL`. Trackable links target the existing `/story/<article_id>` route with `utm_source`, `utm_medium`, `utm_campaign` and `utm_content`. The Studio count is one attributed visit per browser cookie, post and local day. Per-day pseudonyms are keyed with the Flask secret. The public portal’s existing analytics remain available.
+- Optionally set `STUDIO_FONT_REGULAR` and `STUDIO_FONT_BOLD` to deployment-local TrueType files with the required language glyphs. The creative templates default to Pillow’s bundled font.
+
+### Social accounts
+
+`STUDIO_LIVE_PUBLISHING` is off by default. For direct delivery, authorize the real account through the provider, put the credentials in deployment secrets and set that provider's `STUDIO_<PLATFORM>_AUTHORIZED=1`. Then set `STUDIO_LIVE_PUBLISHING=1` and select API delivery on the approved post. Keep both switches off until the account, destination and permissions are verified. The deployment operator provisions and rotates credentials. Studio shows readiness and never displays access tokens.
+
+| Platform | Direct publishing | Assisted publishing |
+| --- | --- | --- |
+| Facebook | Page link post using `STUDIO_FACEBOOK_TOKEN`, numeric Page ID `STUDIO_FACEBOOK_DESTINATION`, and supported `STUDIO_META_GRAPH_VERSION`. The Page token needs publishing permission. | Copy the caption and link or upload the creative. |
+| Telegram | Channel text post using `STUDIO_TELEGRAM_TOKEN` and `STUDIO_TELEGRAM_DESTINATION` (channel ID or @username). Grant the bot channel posting permission. | Copy the caption and link or attach the creative. |
+| X | Text post using `STUDIO_X_TOKEN` (user-context access token with identity and post write permissions) and numeric account ID `STUDIO_X_DESTINATION`. Studio verifies the account before sending. | Copy the caption and link or attach the creative. |
+| WhatsApp | Cloud API template message to one explicitly opted-in destination. See configuration below. An accepted API response records a message ID. | Post to WhatsApp Channels from the WhatsApp app or share with a consenting audience. |
+| TikTok | TikTok Direct Post excludes tools limited to accounts managed by the deploying team. | Download the creative and publish from the TikTok app. Use a supported profile link if captions cannot link out. |
+| Instagram | Assisted workflow. | Upload the creative and use a Story link sticker or an applicable profile link. |
+| YouTube Shorts | Public MP4 upload using `STUDIO_YOUTUBE_TOKEN` (user OAuth token with channel read and video upload access) and channel ID `STUDIO_YOUTUBE_DESTINATION`. Confirm project upload visibility and that the news content is intended for a general audience. | Upload in YouTube Studio and use a supported channel link placement. |
+
+For **WhatsApp Cloud API**, configure `STUDIO_WHATSAPP_TOKEN` with the WhatsApp Business messaging permission, `STUDIO_WHATSAPP_DESTINATION` as the Phone Number ID, `STUDIO_META_GRAPH_VERSION`, and `STUDIO_WHATSAPP_RECIPIENT` as the opted-in destination number in international digits. Set `STUDIO_WHATSAPP_RECIPIENT_OPTED_IN=1` only while that consent is valid. Provision an approved template for each enabled language with two positional BODY variables in order, factual hook then full tracked URL. Set `STUDIO_WHATSAPP_EN_TEMPLATE` and/or `STUDIO_WHATSAPP_SW_TEMPLATE` to the approved template name. Set `STUDIO_WHATSAPP_EN_LOCALE` or `STUDIO_WHATSAPP_SW_LOCALE` if the actual approved locale differs from `en` or `sw`. Changing the recipient, template or locale invalidates existing direct schedules for that binding. The Cloud API adapter is for individual template messages; channel posts use the assisted handoff.
+
+A connection timeout or rate limit can trigger bounded retry. An ambiguous send, provider 5xx or expired in-progress claim enters **Uncertain**. An administrator checks the destination and records the existing provider reference or verifies that it was undelivered. After the latter, reopen the draft and approve a fresh schedule. API acceptance and verified manual publication are recorded as published. Delivery receipts and remote metrics synchronization are outside the current integration.
+
+Official references are available from [Meta Pages](https://developers.facebook.com/documentation/pages-api/posts), [Telegram Bot API](https://core.telegram.org/bots/api), [X Create Post](https://docs.x.com/x-api/posts/create-post), [WhatsApp Message Templates](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-hsm/), [TikTok Content Sharing Guidelines](https://developers.tiktok.com/docs/en/content-sharing-guidelines), and [YouTube video uploads](https://developers.google.com/youtube/v3/docs/videos/insert).
+
+### Staff endpoints and tests
+
+- `GET /admin/studio/api/trends` returns scoped story signals. It supports `country` and `topic` ranking preferences.
+- `GET /admin/studio/api/posts/<post_id>` returns the scoped draft, current version and tracking link.
+- `POST /admin/studio/posts/new`, `POST /admin/studio/posts/<post_id>/actions`, and `POST /admin/studio/campaigns` are the Studio form endpoints. They use existing staff sessions and form CSRF tokens. Mutations on a post require its current version. Campaign creation and uncertain-delivery reconciliation require administrator access.
+- Run `python -m unittest discover -s tests`. Studio tests use isolated SQLite files, real media rendering, and mocked outbound social requests. A configured PostgreSQL environment and authorized provider test accounts are needed for deployment-side verification.
+
+Local verification passed all 52 tests, including both publishing paths with mocked providers and real PNG, ZIP and MP4 output. Live provider publishing and PostgreSQL deployment verification require the corresponding accounts and runtime.

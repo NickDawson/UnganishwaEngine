@@ -1,0 +1,128 @@
+{% extends 'studio_base.html' %}
+{% macro state(action) %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="version" value="{{ post.version }}">
+{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}
+{% endmacro %}
+{% block studio_content %}
+{% set action_url = url_for('studio.update', post_id=post.id) %}
+<div class="studio-meta">{{ platforms[post.platform][0] }} · {{ languages[post.language] }} · {{ post.format|capitalize }} · {{ post.campaign }}</div>
+<h2>{{ article.title }}</h2>
+<div class="studio-meta"><span class="nr-pill {{ post.status }}">{{ post.status|capitalize }}</span> {{ article.source }} · {{ local(post.due_at) }}</div>
+{% if post.error %}<p class="nr-notice" role="status">{{ post.error }}</p>{% endif %}
+{% if post.article_version != article.version or article.status != 'published' or not article.social_summary %}
+<p class="nr-notice" role="status">The public story has changed. Review the source and save updated copy before approving again.</p>
+{% endif %}
+<div class="studio-grid studio-detail">
+  <div>
+    <section class="nr-card">
+      <h3>Source evidence</h3>
+      <p><a class="nr-link" href="{{ article.link }}" rel="noreferrer" target="_blank">Read the original report</a> · <a class="nr-link" href="{{ url_for('newsroom.story', article_id=article.id) }}">Open in newsroom</a></p>
+      <details><summary>Source excerpt</summary><p class="nr-muted">{{ article.summary or 'No source excerpt was collected.' }}</p></details>
+    </section>
+    <section class="nr-card">
+      <h3>Editorial copy</h3>
+      {% if editable %}
+      <form method="post" action="{{ action_url }}">
+        {{ state('generate') }}
+        <button class="secondary">{{ 'Regenerate' if post['copy'] else 'Generate with Ollama' }}</button>
+      </form>
+      {% endif %}
+      <form method="post" class="nr-form studio-pane" action="{{ action_url }}">
+        {{ state('save') }}
+        {% for field, size in fields.items() %}
+        <label>{{ {'cta': 'Call to action', 'script': 'Short video script'}.get(field, field|capitalize) }}<textarea name="{{ field }}" maxlength="{{ size }}" rows="{{ 3 if size > 400 else 2 }}" required {% if not editable %}readonly{% endif %}>{{ post['copy'].get(field, '') }}</textarea></label>
+        {% endfor %}
+        {% if editable %}<div><button>Save copy</button></div>{% endif %}
+      </form>
+    </section>
+  </div>
+  <div>
+    <section class="nr-card">
+      <h3>Creative preview</h3>
+      {% if post.has_asset %}
+        {% set asset = url_for('studio.asset', post_id=post.id) %}
+        {% if post.format == 'video' %}<video src="{{ asset }}" preload="metadata" controls playsinline></video>
+        {% elif post.format == 'carousel' %}
+          <div class="studio-slides">{% for slide in range(1, 4) %}<img src="{{ url_for('studio.asset', post_id=post.id, slide=slide) }}" alt="Carousel slide {{ slide }}" loading="lazy">{% endfor %}</div>
+        {% else %}<img src="{{ asset }}" alt="Rendered news creative">{% endif %}
+        <p><a class="nr-link" href="{{ url_for('studio.asset', post_id=post.id, download=1) }}">Download {{ 'all slides' if post.format == 'carousel' else 'creative' }}</a></p>
+      {% endif %}
+      {% if editable %}
+      <details><summary>{{ 'Replace authorized image' if post.image else 'Add an authorized image' }}</summary>
+        <form class="nr-form studio-pane" method="post" action="{{ action_url }}" enctype="multipart/form-data">
+          {{ state('image') }}
+          <label>JPEG or PNG<input type="file" name="image" accept="image/jpeg,image/png" required></label>
+          <label>Image credit<input name="credit" value="{{ post.credit or '' }}" maxlength="100" required></label>
+          <label class="studio-check"><input type="checkbox" name="rights" value="1" required> I have permission to distribute this image.</label>
+          <div><button class="secondary">Save image</button></div>
+        </form>
+      </details>
+      {% if post.image %}
+        <form method="post" class="studio-pane" action="{{ action_url }}">{{ state('image') }}
+          <button class="secondary" name="remove_image" value="1">Remove image</button>
+        </form>
+      {% endif %}
+      <form method="post" class="studio-pane" action="{{ action_url }}">{{ state('render') }}<button>Render {{ post.format }}</button></form>
+      {% endif %}
+    </section>
+    <section class="nr-card">
+      <h3>Publishing copy</h3>
+      {% if post.platform == 'tiktok' %}<p>Publish in TikTok. If captions on your account cannot link out, set the profile link to this tracked article URL and direct viewers there.</p>
+      {% elif post.platform == 'instagram' %}<p>Use the tracked link in a Story link sticker or the profile link.</p>
+      {% elif post.platform == 'youtube' %}<p>Use a supported clickable placement on your channel for the tracked URL.</p>
+      {% elif post.platform == 'whatsapp' %}<p>For Channels, paste the copy and attach the creative in WhatsApp. Direct delivery uses your approved template with the hook and tracked link.</p>{% endif %}
+      <label>Caption and tracking link<textarea readonly rows="7">{{ publish_copy or link }}</textarea></label>
+      <p><a class="nr-link" href="{{ url_for('shared_story', article_id=post.article_id) }}">Preview the public story</a></p>
+    </section>
+    <section class="nr-card">
+      <h3>Review and delivery</h3>
+      {% if post.status == 'draft' %}
+      <form method="post" class="nr-form" action="{{ action_url }}">
+        {{ state('approve') }}
+        <label class="studio-check"><input type="checkbox" name="verified" value="1" required> I verified the copy and creative against the source.</label>
+        <div><button>Approve post</button></div>
+      </form>
+      <form method="post" class="nr-form studio-pane" action="{{ action_url }}">
+        {{ state('reject') }}<label>Rejection reason<input name="note" maxlength="500" required></label><div><button class="secondary">Reject post</button></div>
+      </form>
+      {% elif post.status == 'approved' %}
+      <form method="post" class="nr-form" action="{{ action_url }}">
+        {{ state('schedule') }}
+        <label>Publish time ({{ timezone }})<input name="due_at" type="datetime-local" required></label>
+        <label>Delivery<select name="mode"><option value="manual">Assisted publishing</option>{% if direct %}<option value="direct">Authorized API delivery</option>{% endif %}</select></label>
+        <div><button>Schedule post</button></div>
+      </form>
+      {% elif post.status == 'ready' or post.status == 'uncertain' and newsroom_user.role == 'admin' %}
+      <form method="post" class="nr-form" action="{{ action_url }}">
+        {{ state('confirm') }}
+        <label>Published post URL or message reference<input name="reference" maxlength="250" required></label>
+        <div><button>Confirm publication</button></div>
+      </form>
+      {% if post.status == 'uncertain' %}
+      <form method="post" class="nr-form studio-pane" action="{{ action_url }}">
+        {{ state('resolve') }}
+        <label class="studio-check"><input type="checkbox" name="verified" value="1" required> I verified the platform did not receive the post.</label>
+        <div><button class="secondary">Mark as undelivered</button></div>
+      </form>
+      {% endif %}
+      {% elif post.status == 'published' %}
+      <p>{{ local(post.published_at) }} · {{ post.remote_id }}</p>
+      <form method="post" class="nr-form" action="{{ action_url }}">
+        {{ state('metrics') }}
+        <label>Reach<input name="reach" type="number" min="0" value="{{ post.reach if post.reach is not none else '' }}" required></label>
+        <label>Engagement<input name="engagement" type="number" min="0" value="{{ post.engagement if post.engagement is not none else '' }}" required></label>
+        <div><button>Save metrics</button></div>
+      </form>
+      {% endif %}
+      {% if editable and post.status != 'draft' %}
+      <form method="post" class="studio-pane" action="{{ action_url }}">{{ state('reopen') }}<button class="secondary">Return to draft</button></form>
+      {% endif %}
+    </section>
+  </div>
+</div>
+<section class="nr-card">
+  <h3>Publishing history</h3>
+  <ol class="studio-history">{% for event in events %}<li><strong>{{ event.action|capitalize }}</strong> · {{ event.actor }} · {{ local(event.created_at) }}{% if event.detail %}<p>{{ event.detail }}</p>{% endif %}</li>{% endfor %}</ol>
+</section>
+{% endblock %}

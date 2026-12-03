@@ -10,6 +10,9 @@
 </form>
 {% if newsroom_user.role in ['admin', 'editor'] %}
 <section class="nr-card" id="social-post">
+  {% if article.social_summary %}
+    <p><a class="nr-link" href="{{ url_for('studio.section', section='feed', article=article.id) }}">Create a distribution draft in Unganishwa Studio</a></p>
+  {% endif %}
   <h2>Prepare social post</h2>
   {% if article.status == 'published' %}
   <p role="status" class="nr-muted" id="social-message"></p>

@@ -1,0 +1,15 @@
+{% extends 'newsroom_base.html' %}
+{% block title %}Unganishwa Studio{% endblock %}
+{% block newsroom_content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='humdash/studio.css') }}">
+<header class="studio-header">
+  <p>Unganishwa</p>
+  <h1>Distribution Studio</h1>
+</header>
+<nav class="studio-nav" aria-label="Studio sections">
+  {% for key, label in sections.items() %}
+    <a href="{{ url_for('studio.section', section=key) }}"{% if key == section|default('') %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% block studio_content %}{% endblock %}
+{% endblock %}

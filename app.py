@@ -17,6 +17,7 @@ from flask import Flask, Response, abort, g, jsonify, redirect, render_template,
 from werkzeug.security import check_password_hash, generate_password_hash
 from api import register_api
 from editorial import Newsroom
+from distribution import Studio
 from websub import WebSub
 from ingestion import download, feed_articles
 from visitor_geo import visitor_country
@@ -378,6 +379,8 @@ def track_portal_visit():
 
 @app.before_request
 def enforce_admin_session():
+    if request.blueprint == 'studio' and request.method == 'POST':
+        request.max_content_length = 5 * 1024 * 1024 + 64 * 1024
     return newsroom.authorize()
 
 
@@ -757,6 +760,11 @@ def shared_story(article_id):
     article, related = newsroom.public_shared_story(article_id)
     if not article:
         abort(404)
+    try:
+        studio.record_visit(article_id, request.args,
+                            getattr(g, 'new_visitor_id', None) or request.cookies.get('unganishwa_visitor'))
+    except Exception:
+        app.logger.warning('Studio attribution could not be recorded', exc_info=True)
     g.public_country = article['country']
     g.public_language = resolve_language(g.public_country, request.args.get('language', session.get('public_language'))) or 'Original'
     canonical = PUBLIC_SITE_URL + url_for('shared_story', article_id=article_id)
@@ -982,6 +990,7 @@ newsroom = Newsroom(app, db_connect, execute_sql, SOURCE_DATABASE, COUNTRIES, TO
                     ADMIN_USERNAME, ADMIN_PASSWORD_HASH, postgres=bool(DATABASE_URL))
 newsroom.collect_source = collect_news_source
 websub = WebSub(app, newsroom, PUBLIC_SITE_URL)
+studio = Studio(app, newsroom, PUBLIC_SITE_URL)
 
 
 register_api(app, COUNTRIES, TOPICS, load_articles, deduplicate_articles,

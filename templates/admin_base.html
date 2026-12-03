@@ -33,6 +33,7 @@
         {{ nav_item('newsroom.add_story', 'Add news') }}
         {% if newsroom_user.role in ['admin', 'editor'] %}
         {{ nav_item('newsroom.social_posts', 'Social posts') }}
+        {{ nav_item('studio.dashboard', 'Unganishwa Studio') }}
         {% endif %}
       </div>
       {% if newsroom_user.role == 'admin' %}
