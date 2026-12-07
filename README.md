@@ -98,9 +98,9 @@ the existing manual placements, or enable Auto ads in the AdSense dashboard.
 After deployment, check `/ads.txt` on the public domain and request site
 review in AdSense. Ads can serve after Google approves the site.
 
-On the home and edition pages, the display ad sits after the fourth story in
-the list below the featured headlines. Search shows a placement after every
-five results. Run the web app with `GOOGLE_ADS_PREVIEW=1` to see those positions
+Home and edition pages show a display ad below the three featured stories
+and another after the fourth story in the list below. Search shows a placement
+after every five results. Run the web app with `GOOGLE_ADS_PREVIEW=1` to see those positions
 with placeholder boxes and without loading the AdSense script. Unset it for
 normal operation.
 

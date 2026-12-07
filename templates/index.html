@@ -62,6 +62,9 @@
         </div>
         {% endif %}
       </div>
+      {% if articles|length >= 3 %}
+      {% include '_ad_slot.html' %}
+      {% endif %}
       {% endif %}
       {% set remaining = articles[3:] if featured else articles %}
       <section id="latest" class="edition-latest">
