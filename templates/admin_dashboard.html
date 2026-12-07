@@ -18,15 +18,33 @@
     {% if newsroom_user.role == 'admin' %}
     <section class="dashboard-panel">
       <header><h2>Traffic over time</h2><small>Last 7 days · UTC</small></header>
-      <ol class="dashboard-chart" aria-label="Daily page views">
-        {% for day, views in trend %}
-        <li>
-          <span>{{ '{:,}'.format(views) }}</span>
-          <div class="dashboard-chart-track" aria-hidden="true"><i style="height: {{ (views / peak * 100)|round(2) }}%"></i></div>
-          <time datetime="{{ day.isoformat() }}">{{ day.strftime('%d %b') }}</time>
-        </li>
-        {% endfor %}
-      </ol>
+      {% set points -%}
+      {% for _, views in trend %}{{ 30 + loop.index0 * 60 }},{{ (128 * (1 - views / chart_ticks[0]))|round(2) }} {% endfor %}
+      {%- endset %}
+      <div class="dashboard-chart">
+        <div class="dashboard-chart-axis" aria-hidden="true">
+          {% for tick in chart_ticks %}<span>{{ '{:,}'.format(tick) }}</span>{% endfor %}
+        </div>
+        <svg class="dashboard-chart-plot" viewBox="0 0 420 144" preserveAspectRatio="none" aria-hidden="true">
+          <g transform="translate(0 8)">
+            {% for tick in chart_ticks %}
+            <line class="dashboard-chart-gridline" x1="0" x2="420" y1="{{ loop.index0 * 32 }}" y2="{{ loop.index0 * 32 }}"></line>
+            {% endfor %}
+            <polygon class="dashboard-chart-area" points="30,128 {{ points }} 390,128"></polygon>
+            <polyline class="dashboard-chart-line" points="{{ points }}"></polyline>
+            {% for day, views in trend %}
+            <ellipse class="dashboard-chart-point" cx="{{ 30 + loop.index0 * 60 }}" cy="{{ (128 * (1 - views / chart_ticks[0]))|round(2) }}" rx="4" ry="4">
+              <title>{{ day.strftime('%d %b') }} · {{ '{:,}'.format(views) }} views</title>
+            </ellipse>
+            {% endfor %}
+          </g>
+        </svg>
+        <ol class="dashboard-chart-dates" aria-label="Daily page views">
+          {% for day, views in trend %}
+          <li><time datetime="{{ day.isoformat() }}">{{ day.strftime('%d %b') }}</time><span class="admin-visually-hidden"> · {{ '{:,}'.format(views) }} views</span></li>
+          {% endfor %}
+        </ol>
+      </div>
     </section>
     {% endif %}
     <section class="dashboard-panel">
@@ -43,13 +61,15 @@
     {% if newsroom_user.role == 'admin' %}
     <section class="dashboard-panel">
       <header><h2>Top editions</h2><a href="{{ url_for('analytics') }}">Analytics</a></header>
-      {% if leader %}
-      <ul class="dashboard-items">
-        {% for row in stats[:4] if row.visits %}
-        <li><span>{{ countries[row.region].name }}</span><strong>{{ '{:,}'.format(row.visits) }} views</strong></li>
+      <ul class="dashboard-items dashboard-editions">
+        {% for name, visits in editions %}
+        <li>
+          <span>{{ name }}</span>
+          <div class="dashboard-edition-track" aria-hidden="true"><i style="width: {{ (visits / (editions[0][1] or 1) * 100)|round(2) }}%"></i></div>
+          <strong>{{ '{:,}'.format(visits) }} views</strong>
+        </li>
         {% endfor %}
       </ul>
-      {% else %}<p class="dashboard-empty">No edition traffic recorded yet.</p>{% endif %}
     </section>
     <section class="dashboard-panel">
       <header><h2>Recent reader feedback</h2><a href="{{ url_for('admin_feedback') }}">View all</a></header>

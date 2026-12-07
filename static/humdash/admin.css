@@ -124,17 +124,22 @@ body { margin: 0; background: var(--admin-workspace); color: var(--admin-text); 
 .dashboard-panel > header { margin-bottom: .65rem; }
 .dashboard-panel a:not(.dashboard-primary) { color: var(--admin-accent-ink); }
 .dashboard-chart {
-  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem;
-  padding: .5rem 0 0; margin: 0; list-style: none;
+  display: grid; grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: .5rem; font-size: .75rem; color: var(--admin-muted);
 }
-.dashboard-chart li { display: grid; grid-template-rows: auto 8rem auto; gap: .35rem; text-align: center; font-size: .75rem; }
-.dashboard-chart li > span { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.dashboard-chart time { color: var(--admin-muted); }
-.dashboard-chart-track {
-  display: flex; align-items: flex-end; justify-content: center;
-  border-bottom: 1px solid var(--admin-border); background: var(--admin-workspace);
+.dashboard-chart-axis {
+  display: flex; flex-direction: column; justify-content: space-between;
+  text-align: end; line-height: 1rem; font-variant-numeric: tabular-nums;
 }
-.dashboard-chart-track i { width: 55%; background: var(--admin-accent); border-radius: .2rem .2rem 0 0; }
+.dashboard-chart-plot { display: block; width: 100%; height: 9rem; }
+.dashboard-chart-gridline { stroke: var(--admin-border); vector-effect: non-scaling-stroke; }
+.dashboard-chart-area { fill: var(--admin-accent-soft); }
+.dashboard-chart-line { fill: none; stroke: var(--admin-accent-ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.dashboard-chart-point { fill: var(--admin-accent-ink); }
+.dashboard-chart-dates {
+  grid-column: 2; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center; padding: 0; margin: .3rem 0 0; list-style: none;
+}
 .dashboard-items { list-style: none; margin: 0; padding: 0; }
 .dashboard-items li {
   display: flex; justify-content: space-between; align-items: baseline; gap: .75rem;
@@ -142,6 +147,11 @@ body { margin: 0; background: var(--admin-workspace); color: var(--admin-text); 
 }
 .dashboard-items li:last-child { border: 0; }
 .dashboard-items strong, .dashboard-feedback small { flex: none; }
+.dashboard-items.dashboard-editions li {
+  display: grid; grid-template-columns: minmax(5rem, 1fr) minmax(2rem, 1fr) auto; align-items: center;
+}
+.dashboard-edition-track { height: .45rem; border-radius: 1rem; background: var(--admin-accent-soft); }
+.dashboard-edition-track i { display: block; height: 100%; border-radius: inherit; background: var(--admin-accent); }
 .dashboard-feedback span { overflow-wrap: anywhere; }
 .dashboard-panel .dashboard-primary { margin-top: .65rem; }
 
@@ -160,7 +170,7 @@ body { margin: 0; background: var(--admin-workspace); color: var(--admin-text); 
   .admin-view-site { display: none; }
   .dashboard-metrics, .dashboard-columns { gap: .65rem; }
   .dashboard-metrics > div, .dashboard-panel { padding: .75rem; }
-  .dashboard-chart { gap: .2rem; }
+  .dashboard-chart { column-gap: .25rem; }
 }
 
 .nr-ollama-badge {

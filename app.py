@@ -948,7 +948,12 @@ def admin_dashboard():
         SELECT day, page_views FROM traffic_daily WHERE day BETWEEN ? AND ?
     ''', (dates[0].isoformat(), today.isoformat())).fetchall()}
     trend = [(day, totals.get(day.isoformat(), 0)) for day in dates]
+    tick_step = max(1, (max(views for _, views in trend) + 3) // 4)
+    chart_ticks = list(range(4 * tick_step, -1, -tick_step))
     summary = audience_summary(db, today)
+    visits_by_edition = {row['region']: row['visits'] for row in summary['stats']}
+    editions = sorted(((country['name'], visits_by_edition.get(key, 0))
+                       for key, country in COUNTRIES.items()), key=lambda edition: (-edition[1], edition[0]))
     feedback = execute_sql(db, '''
         SELECT comment, created_at FROM reader_feedback ORDER BY created_at DESC, id DESC LIMIT 3
     ''').fetchall()
@@ -958,7 +963,7 @@ def admin_dashboard():
             (SELECT last_seen FROM reader_feedback_seen WHERE admin_id = ?), '')
     ''', (user['id'],)).fetchone()['count']
     return render_template('admin_dashboard.html', queue=queue, countries=COUNTRIES,
-                           trend=trend, peak=max(1, *(views for _, views in trend)),
+                           trend=trend, chart_ticks=chart_ticks, editions=editions,
                            feedback=feedback, unread=unread, **summary)
 
 

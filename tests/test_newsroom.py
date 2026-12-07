@@ -392,6 +392,11 @@ class NewsroomTests(unittest.TestCase):
         page = BeautifulSoup(dashboard.text, 'html.parser')
         self.assertEqual(page.select('.dashboard-metrics dd')[2].get_text(strip=True), '2')
         self.assertEqual(len(page.select('.dashboard-chart li')), 7)
+        self.assertEqual(len(page.select_one('.dashboard-chart-line')['points'].split()), 7)
+        editions = {row.span.get_text(strip=True): row.strong.get_text(strip=True)
+                    for row in page.select('.dashboard-editions li')}
+        self.assertEqual(set(editions), {country['name'] for country in self.module.COUNTRIES.values()})
+        self.assertEqual(editions['Rwanda'], '0 views')
 
     def test_auto_category_audit_manual_override_and_replay(self):
         with patch.dict(os.environ, {'NEWS_AUTO_CATEGORIZE': 'local'}):
