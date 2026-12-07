@@ -438,13 +438,13 @@ def subscribe():
 @app.route('/admin/login', methods=['GET', 'POST'])
 def admin_login():
     if newsroom.current_user():
-        return redirect(url_for('newsroom.inbox'))
+        return redirect(url_for('admin_dashboard'))
 
     if request.method == 'POST':
         username = request.form.get('username', '').strip()
         password = request.form.get('password', '')
         if newsroom.authenticate(username, password):
-            return redirect(url_for('newsroom.inbox'))
+            return redirect(url_for('admin_dashboard'))
         return render_template('admin_login.html', error='Invalid username or password.')
     return render_template('admin_login.html')
 
@@ -906,34 +906,75 @@ def admin_feedback():
                            page=page, pages=pages, q=term)
 
 
-@app.route('/analytics')
-def analytics():
-    rows = execute_sql(get_db(), 'SELECT region, visits, visitors FROM portal_stats ORDER BY visits DESC').fetchall()
-    traffic = execute_sql(get_db(), '''
+def audience_summary(db, today):
+    rows = execute_sql(db, 'SELECT region, visits, visitors FROM portal_stats ORDER BY visits DESC, region').fetchall()
+    traffic = execute_sql(db, '''
         SELECT COALESCE(SUM(page_views), 0) AS page_views
         FROM traffic_daily
     ''').fetchone()
     daily_traffic = execute_sql(
-        get_db(),
+        db,
         'SELECT COUNT(DISTINCT visitor_hash) AS unique_visitors FROM visitor_country_browsers WHERE day = ?',
-        (datetime.now(timezone.utc).date().isoformat(),),
+        (today.isoformat(),),
     ).fetchone()
     total_visits = traffic['page_views']
-    total_visitors = execute_sql(get_db(), 'SELECT COUNT(*) AS count FROM anonymous_visitors').fetchone()['count']
+    total_visitors = execute_sql(db, 'SELECT COUNT(*) AS count FROM anonymous_visitors').fetchone()['count']
+    return dict(stats=rows, total_visits=total_visits, total_visitors=total_visitors,
+                daily_unique_visitors=daily_traffic['unique_visitors'],
+                leader=rows[0] if rows and rows[0]['visits'] else None)
+
+
+@app.route('/admin/dashboard')
+def admin_dashboard():
+    user = newsroom.current_user()
+    now = datetime.now(timezone.utc)
+    start = now.astimezone(newsroom.timezone).replace(hour=0, minute=0, second=0, microsecond=0)
+    scope, params = newsroom.article_scope(user)
+    with newsroom.db() as db:
+        queue = newsroom.sql(db, f'''
+            SELECT COUNT(CASE WHEN status = 'uncategorized' THEN 1 END) AS needs_review,
+                COUNT(CASE WHEN status = 'published' AND published_at >= ? AND published_at < ?
+                      THEN 1 END) AS published_today
+            FROM newsroom_articles WHERE status IN ('uncategorized', 'published'){scope}
+        ''', [start.astimezone(timezone.utc).isoformat(),
+              (start + timedelta(days=1)).astimezone(timezone.utc).isoformat(), *params]).fetchone()
+    if user['role'] != 'admin':
+        return render_template('admin_dashboard.html', queue=queue)
+
+    db = get_db()
+    today = now.date()
+    dates = [today - timedelta(days=offset) for offset in range(6, -1, -1)]
+    totals = {row['day']: row['page_views'] for row in execute_sql(db, '''
+        SELECT day, page_views FROM traffic_daily WHERE day BETWEEN ? AND ?
+    ''', (dates[0].isoformat(), today.isoformat())).fetchall()}
+    trend = [(day, totals.get(day.isoformat(), 0)) for day in dates]
+    summary = audience_summary(db, today)
+    feedback = execute_sql(db, '''
+        SELECT comment, created_at FROM reader_feedback ORDER BY created_at DESC, id DESC LIMIT 3
+    ''').fetchall()
+    unread = execute_sql(db, '''
+        SELECT COUNT(*) AS count FROM reader_feedback
+        WHERE created_at > COALESCE(
+            (SELECT last_seen FROM reader_feedback_seen WHERE admin_id = ?), '')
+    ''', (user['id'],)).fetchone()['count']
+    return render_template('admin_dashboard.html', queue=queue, countries=COUNTRIES,
+                           trend=trend, peak=max(1, *(views for _, views in trend)),
+                           feedback=feedback, unread=unread, **summary)
+
+
+@app.route('/analytics')
+def analytics():
+    summary = audience_summary(get_db(), datetime.now(timezone.utc).date())
     origin_rows = execute_sql(get_db(), '''SELECT d.country_code, SUM(d.page_views) AS visits,
         (SELECT COUNT(DISTINCT b.visitor_hash) FROM visitor_country_browsers b
          WHERE b.country_code = d.country_code) AS visitors
         FROM visitor_country_daily d GROUP BY d.country_code ORDER BY visits DESC''').fetchall()
     origin_names = {info['code']: info['name'] for info in COUNTRIES.values()}
     origin_names['Unknown'] = 'Diaspora'
-    leader = rows[0] if rows and rows[0]['visits'] else None
-    return render_template('analytics.html', stats=rows, total_visits=total_visits,
-                           total_visitors=total_visitors,
-                           daily_unique_visitors=daily_traffic['unique_visitors'],
-                           leader=leader, origin_rows=origin_rows, origin_names=origin_names,
+    return render_template('analytics.html', origin_rows=origin_rows, origin_names=origin_names,
                            geo_configured=bool(os.environ.get('GEOIP_DATABASE_PATH') or
                                (os.environ.get('GEO_COUNTRY_HEADER') and os.environ.get('GEO_TRUSTED_PROXY_CIDRS'))),
-                           countries=COUNTRIES)
+                           countries=COUNTRIES, **summary)
 
 
 def normalize_article(article):

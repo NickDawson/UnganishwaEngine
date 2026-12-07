@@ -7,7 +7,7 @@
   <title>{% block title %}Newsroom{% endblock %} | Unganishwa</title>
   <script src="{{ url_for('static', filename='humdash/preferences.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='humdash/humdash.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='humdash/admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='humdash/admin.css', v='dashboard-1') }}">
 </head>
 <body>
 {% macro theme_toggle(extra_class="") %}
@@ -19,33 +19,41 @@
 <div class="admin-shell">
   <aside class="admin-sidebar" id="sidebar">
     <div class="brand-row">
-      <a class="admin-brand" href="{{ url_for('newsroom.inbox') }}"><span aria-hidden="true">U</span> Unganishwa</a>
+      <a class="admin-brand" href="{{ url_for('admin_dashboard') }}"><span aria-hidden="true">U</span> Unganishwa</a>
       <button class="btn btn-icon mobile-menu" type="button" data-nav-close aria-label="Close navigation">×</button>
     </div>
     {% macro nav_item(endpoint, label, related=none, unread=false) %}
-      {% set active = request.endpoint in (endpoint, related) %}
+      {% set active = request.endpoint in (endpoint, related) or (endpoint == 'studio.dashboard' and request.blueprint == 'studio') %}
       <a class="list-group-item list-group-item-action{% if active %} active{% endif %}" href="{{ url_for(endpoint) }}"{% if active %} aria-current="page"{% endif %}>{{ label }}{% if unread %}<span class="feedback-unread-dot" aria-hidden="true"></span><span class="admin-visually-hidden"> (New feedback)</span>{% endif %}</a>
     {% endmacro %}
-    <nav class="admin-nav" aria-label="Newsroom navigation">
+    <nav class="admin-nav" aria-label="Admin navigation">
+      <div class="list-group admin-nav-group">
+        {{ nav_item('admin_dashboard', 'Dashboard') }}
+      </div>
       <p class="admin-nav-heading">Newsroom</p>
       <div class="list-group admin-nav-group">
         {{ nav_item('newsroom.inbox', 'Daily inbox', 'newsroom.story') }}
         {{ nav_item('newsroom.add_story', 'Add news') }}
-        {% if newsroom_user.role in ['admin', 'editor'] %}
+      </div>
+      {% if newsroom_user.role in ['admin', 'editor'] %}
+      <p class="admin-nav-heading">Publishing</p>
+      <div class="list-group admin-nav-group">
         {{ nav_item('newsroom.social_posts', 'Social posts') }}
         {{ nav_item('studio.dashboard', 'Unganishwa Studio') }}
-        {% endif %}
       </div>
+      {% endif %}
       {% if newsroom_user.role == 'admin' %}
-      <hr>
-      <p class="admin-nav-heading">Administration</p>
+      <p class="admin-nav-heading">Audience</p>
       <div class="list-group admin-nav-group">
-        {{ nav_item('taxonomy_admin.manage', 'News taxonomy') }}
+        {{ nav_item('analytics', 'Analytics') }}
+        {{ nav_item('admin_feedback', 'Reader feedback', unread=has_new_reader_feedback()) }}
+      </div>
+      <p class="admin-nav-heading">Settings</p>
+      <div class="list-group admin-nav-group">
         {{ nav_item('admin_sources', 'Sources', 'admin_edit_source') }}
+        {{ nav_item('taxonomy_admin.manage', 'News taxonomy') }}
         {{ nav_item('websub.dashboard', 'WebSub') }}
         {{ nav_item('newsroom.users', 'People & permissions') }}
-        {{ nav_item('admin_feedback', 'Reader feedback', unread=has_new_reader_feedback()) }}
-        {{ nav_item('analytics', 'Analytics') }}
       </div>
       {% endif %}
     </nav>
@@ -55,6 +63,7 @@
       <button class="btn btn-icon mobile-menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">☰</button>
       <button class="btn btn-icon desktop-menu" type="button" data-nav-collapse aria-controls="sidebar" aria-expanded="true" aria-label="Collapse navigation">☰</button>
       <span class="topbar-title">Newsroom</span>
+      <a class="admin-view-site" href="{{ url_for('index') }}">View site</a>
       {{ theme_toggle() }}
       <button class="btn btn-icon fullscreen-toggle" type="button" data-fullscreen aria-label="Enter fullscreen" hidden>⛶</button>
       <details class="admin-account">

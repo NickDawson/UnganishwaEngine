@@ -1,6 +1,6 @@
 {% extends 'admin_base.html' %}
 {% block content %}
-<main class="container newsroom">
+<main class="container newsroom{% block newsroom_class %}{% endblock %}">
   {% for message in get_flashed_messages() %}<p class="nr-notice" role="status">{{ message }}</p>{% endfor %}
   {% block newsroom_content %}{% endblock %}
 </main>

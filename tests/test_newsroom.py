@@ -225,6 +225,11 @@ class NewsroomTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         worker = self.app.test_client()
         self.login('reporter', 'long-enough-password', worker)
+        dashboard = worker.get('/admin/dashboard')
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertIn('Newsroom queue', dashboard.text)
+        self.assertNotIn('Traffic over time', dashboard.text)
+        self.assertNotIn('Recent reader feedback', dashboard.text)
         self.assertEqual(worker.get('/admin/users').status_code, 403)
         self.assertEqual(worker.get('/admin/sources').status_code, 403)
         self.assertEqual(worker.get('/analytics').status_code, 403)
@@ -380,8 +385,13 @@ class NewsroomTests(unittest.TestCase):
             with patch('app.visitor_country', return_value='KE'):
                 first.get('/')
             response = self.client.get('/analytics')
+            dashboard = self.client.get('/admin/dashboard')
         cards = BeautifulSoup(response.text, 'html.parser').select('.stats-grid .stat-card')
         self.assertEqual(cards[2].strong.get_text(strip=True), '2')
+        self.assertEqual(dashboard.status_code, 200)
+        page = BeautifulSoup(dashboard.text, 'html.parser')
+        self.assertEqual(page.select('.dashboard-metrics dd')[2].get_text(strip=True), '2')
+        self.assertEqual(len(page.select('.dashboard-chart li')), 7)
 
     def test_auto_category_audit_manual_override_and_replay(self):
         with patch.dict(os.environ, {'NEWS_AUTO_CATEGORIZE': 'local'}):

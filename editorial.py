@@ -223,7 +223,8 @@ class Newsroom:
             return redirect(url_for('admin_login'))
         session['admin_last_seen'] = time.time()
         admin_only = request.endpoint not in {
-            'newsroom.inbox', 'newsroom.story', 'newsroom.add_story', 'newsroom.social_posts', 'newsroom.social_draft', 'admin_logout'}
+            'admin_dashboard', 'newsroom.inbox', 'newsroom.story', 'newsroom.add_story',
+            'newsroom.social_posts', 'newsroom.social_draft', 'admin_logout'}
         if admin_only and request.blueprint != 'studio' and user['role'] != 'admin':
             abort(403)
 
@@ -366,6 +367,18 @@ class Newsroom:
             articles.append(article)
         return articles
 
+    def article_scope(self, user):
+        if user['role'] == 'admin':
+            return '', []
+        countries, categories = user['countries'], user['categories']
+        if not countries:
+            return ' AND 1 = 0', []
+        scope = ' AND country IN (' + ','.join('?' for _ in countries) + ')'
+        if not categories:
+            return scope + ' AND topic IS NULL', countries
+        scope += ' AND (topic IS NULL OR topic IN (' + ','.join('?' for _ in categories) + '))'
+        return scope, [*countries, *categories]
+
     def inbox(self):
         user = self.current_user()
         social_posts = request.endpoint == 'newsroom.social_posts'
@@ -389,11 +402,9 @@ class Newsroom:
             params.append(state)
         else:
             state = 'all'
-        if user['role'] != 'admin':
-            query += ' AND country IN (' + ','.join('?' for _ in user['countries']) + ')'
-            params.extend(user['countries'])
-            query += ' AND (topic IS NULL OR topic IN (' + ','.join('?' for _ in user['categories']) + '))'
-            params.extend(user['categories'])
+        scope, scope_params = self.article_scope(user)
+        query += scope
+        params.extend(scope_params)
         if country in self.countries:
             query += ' AND country = ?'
             params.append(country)

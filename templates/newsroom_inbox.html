@@ -1,5 +1,6 @@
 {% extends 'newsroom_base.html' %}
 {% block title %}{{ 'Social posts' if social_posts else 'Daily inbox' }}{% endblock %}
+{% block newsroom_class %} newsroom-list{% endblock %}
 
 {% block newsroom_content %}
 {% if social_posts %}
@@ -7,7 +8,7 @@
   <div><h1>Social posts</h1><p class="nr-muted">Choose a categorized story to prepare WhatsApp and Facebook drafts linking to Unganishwa.</p></div>
 </header>
 {% else %}
-<header class="nr-head"><div><div class="eyebrow">Newsroom / Daily inbox</div><h1>Incoming news</h1><p class="nr-muted">New stories are categorized automatically. Review uncertain stories or correct a category when needed.</p></div><div class="nr-actions">
+<header class="nr-head"><div><h1>Daily inbox</h1><p class="nr-muted">Review new stories and correct categories when needed.</p></div><div class="nr-actions">
   {% if ollama_configured %}
   <span class="nr-ollama-badge">
     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4m-3 8h.01m6 0h.01m-5 4h4M2 12v3m20-3v3"/></svg>
