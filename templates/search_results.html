@@ -12,17 +12,19 @@
   <section class="public-search-results" aria-labelledby="results-title">
     <h2 id="results-title">{{ total }} {{ 'story' if total == 1 else 'stories' }}{% if query %} for “{{ query }}”{% endif %}</h2>
     {% for article in articles %}
-    <a class="article public-search-story" href="{{ article.link }}" target="_blank" rel="noopener noreferrer">
+    <a class="public-search-story" href="{{ article.link }}" target="_blank" rel="noopener noreferrer">
       <div class="public-search-copy">
         <small>{{ article.topic }} · {{ article.source }}</small>
         <h3>{{ article.title }}</h3>
-        <p>{{ article.summary }}</p>
-        <small>{{ article.published }}</small>
+        {% set summary = article.summary|public_summary %}
+        {% if summary %}<p>{{ summary|truncate(245) }}</p>{% endif %}
+        {% set published = article.published|edition_publication %}
+        {% if published %}<small>{{ published }}</small>{% endif %}
       </div>
       <span aria-hidden="true">↗</span>
     </a>
-    {% if loop.index is divisibleby 5 and google_ads_client and google_ads_slot %}
-    <div class="ad-slot" aria-label="Advertisement"><ins class="adsbygoogle" data-ad-client="{{ google_ads_client }}" data-ad-slot="{{ google_ads_slot }}" data-ad-format="auto" data-full-width-responsive="true"></ins><script>(window.adsbygoogle = window.adsbygoogle || []).push({});</script></div>
+    {% if loop.index is divisibleby 5 %}
+    {% include '_ad_slot.html' %}
     {% endif %}
     {% else %}
     <p>No matching stories. Try a broader search.</p>

@@ -6,9 +6,6 @@
     {% if page.updated %}<p class="policy-date">Last updated {{ page.updated }}</p>{% endif %}
     <p>{{ page.intro }}</p>
   </header>
-  {% if request.path == '/about' %}
-  <img class="public-about-image" src="{{ url_for('static', filename='editorial/dar-waterfront.jpg') }}" alt="Dar es Salaam waterfront" width="997" height="324">
-  {% endif %}
   <div class="public-info-layout">
     <article class="public-reading">
       {% for heading, copy in page.sections %}

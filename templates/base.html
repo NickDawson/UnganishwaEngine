@@ -11,7 +11,9 @@
       gtag('config', {{ google_analytics_measurement_id|tojson }});
     </script>
     {% endif %}
-    <meta name="google-adsense-account" content="ca-pub-5357998343465142" />
+    {% if google_ads_client %}
+    <meta name="google-adsense-account" content="{{ google_ads_client }}" />
+    {% endif %}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{ seo_title|default('Unganishwa | East Africa News and Daily Briefings') }}</title>
     <meta name="description" content="{{ seo_description|default('Trusted news and daily briefings from Tanzania, Kenya, Uganda, Rwanda and Burundi.') }}" />
@@ -514,17 +516,6 @@
         background: white;
         box-shadow: 0 3px 10px #143b3b14;
       }
-      .reveal {
-        opacity: 0;
-        transform: translateY(22px);
-        transition:
-          opacity 0.65s ease,
-          transform 0.65s ease;
-      }
-      .reveal.visible {
-        opacity: 1;
-        transform: none;
-      }
       .filter-bar{display:flex;align-items:center;gap:24px}.filter-bar .topics{flex:1}.filter-divider{height:22px;width:1px;background:var(--line)}.edition-status{margin-left:auto;color:#53706a;font-size:11px;font-weight:700;white-space:nowrap}.edition-status i{display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:#27a36a;box-shadow:0 0 0 4px #27a36a18}.editorial-page{padding-top:0}.edition-head{display:flex;justify-content:space-between;align-items:flex-end;padding:52px 0 25px;border-bottom:1px solid var(--ink)}.edition-head h1{font-size:clamp(44px,7vw,82px);margin:9px 0 0}.edition-meta{text-align:right;display:flex;flex-direction:column}.edition-meta strong{font:700 24px 'Space Grotesk'}.edition-meta span{color:var(--muted);font-size:11px}.lead-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.55fr);border-bottom:1px solid var(--ink)}.lead-story{padding:42px 44px 42px 0;border-right:1px solid var(--line);transition:.2s}.lead-story:hover h2{color:var(--teal)}.story-kicker{display:flex;gap:18px;color:var(--teal);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px}.story-kicker span:first-child{color:var(--coral)}.lead-story h2{font:600 clamp(36px,5vw,61px)/1.02 'Space Grotesk';letter-spacing:-2.2px;margin:25px 0 18px;transition:.2s}.lead-story>p{max-width:720px;color:#526365;font-size:16px;line-height:1.7}.story-byline{display:flex;justify-content:space-between;gap:20px;margin-top:38px;padding:17px 0 0;border-top:1px solid var(--line);background:none;color:var(--muted);font-size:11px}.story-byline strong{color:var(--ink);font-family:'DM Sans';font-size:11px}.brief-stack{padding:35px 0 35px 34px}.brief-title{display:flex;justify-content:space-between;padding-bottom:15px;border-bottom:2px solid var(--ink);font-size:12px;font-weight:800}.brief-title small{color:var(--coral);text-transform:uppercase;letter-spacing:1px}.brief-item{display:grid;grid-template-columns:30px 1fr 18px;gap:13px;padding:21px 0;border-bottom:1px solid var(--line)}.brief-number{font:600 12px 'Space Grotesk';color:var(--teal)}.brief-item small,.row-meta{color:var(--teal);font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.8px}.brief-item h3{font:600 17px/1.22 'Space Grotesk';margin:7px 0 0}.brief-item b{align-self:end;color:var(--teal)}.latest-section{padding-top:55px}.section-rule{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:16px;border-bottom:3px solid var(--ink)}.section-rule h2{font-size:30px;margin-top:7px}.section-rule>span{color:var(--muted);font-size:12px}.editorial-row{display:grid;grid-template-columns:60px minmax(0,1fr) 150px;gap:24px;padding:28px 0;border-bottom:1px solid var(--line);transition:.2s}.editorial-row:hover{padding-left:10px;background:#ffffff80}.row-index{font:600 13px 'Space Grotesk';color:#a0aaa6}.row-copy h3{font:600 24px/1.18 'Space Grotesk';margin:9px 0}.row-copy p{color:var(--muted);font-size:13px;line-height:1.55;margin:0}.row-source{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:11px}.row-source span{color:var(--muted)}.row-source strong{margin-top:5px}.row-source b{margin-top:auto;color:var(--teal);font-size:18px}.ad-slot{display:grid;grid-column:auto;grid-template-columns:120px 1fr;align-items:center;min-height:130px;margin:20px 0;border:1px dashed #ccd8d4;background:#fafbf9}.ad-slot>span{color:#8a9894;border-right:1px solid var(--line);padding:40px 20px;font-size:9px;letter-spacing:1px;text-transform:uppercase}.trust-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin-top:60px;background:var(--line);border:1px solid var(--line)}.trust-strip>div{display:grid;grid-template-columns:35px 1fr;padding:25px;background:white}.trust-strip span{grid-row:1/3;color:var(--coral);font:700 11px 'Space Grotesk'}.trust-strip strong{font:700 14px 'Space Grotesk'}.trust-strip small{color:var(--muted);margin-top:5px;line-height:1.4}.type-poster{width:190px;height:250px;justify-self:center;border:1px solid #ffffff45;padding:23px;display:flex;flex-direction:column;transform:rotate(3deg);background:#ffffff0b}.type-poster span{color:var(--yellow);font:700 18px 'Space Grotesk'}.type-poster strong{font:700 90px/1 'Space Grotesk';margin:auto 0}.type-poster small{text-transform:uppercase;letter-spacing:2px;line-height:1.5}.empty-editorial{text-align:center;padding:80px 20px}.empty-editorial span{color:var(--coral);font-size:10px;text-transform:uppercase;letter-spacing:2px}.empty-editorial h2{font-size:36px;margin:15px}.empty-editorial p{color:var(--muted)}.empty-editorial a{display:inline-block;margin-top:15px;color:var(--teal);font-weight:800}
       @media (max-width: 760px) {
         .nav {
@@ -612,13 +603,9 @@
           transition: none !important;
           animation: none !important;
         }
-        .reveal {
-          opacity: 1;
-          transform: none;
-        }
       }
     </style>
-    {% if google_ads_client %}
+    {% if google_ads_client and not google_ads_preview %}
     <script
       async
       src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ google_ads_client }}"
@@ -703,23 +690,5 @@
       </div>
     </footer>
     {% endblock %}
-    <script>
-      document
-        .querySelectorAll(".article,.app-promo")
-        .forEach((el) => el.classList.add("reveal"));
-      const observer = new IntersectionObserver(
-        (entries) =>
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add("visible");
-              observer.unobserve(entry.target);
-            }
-          }),
-        { threshold: 0.08 },
-      );
-      document
-        .querySelectorAll(".reveal")
-        .forEach((el) => observer.observe(el));
-    </script>
   </body>
 </html>

@@ -16,7 +16,7 @@ from bs4 import BeautifulSoup
 from flask import Flask, Response, abort, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from api import register_api
-from editorial import Newsroom
+from editorial import Newsroom, plain_text
 from distribution import Studio
 from taxonomy import TOPICS, TOPIC_ALIASES, localized_labels, slugify
 from websub import WebSub
@@ -55,6 +55,15 @@ def edition_publication(value):
     return f'{formatted} EAT'
 
 
+@app.template_filter('public_summary')
+def public_summary(value):
+    summary = plain_text(value, 10000)
+    # Older feeds sometimes stored stylesheet rules as the entire description.
+    if re.match(r'^[.#@][^{}]{1,350}\{\s*[-\w]+\s*:', summary):
+        return ''
+    return summary
+
+
 app.secret_key = os.environ.get('FLASK_SECRET_KEY') or secrets.token_hex(32)
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(minutes=30)
 app.config['SESSION_COOKIE_HTTPONLY'] = True
@@ -68,7 +77,8 @@ ADMIN_USERNAME = os.environ.get('UNGANISHWA_ADMIN_USER', 'admin')
 ADMIN_PASSWORD = os.environ.get('UNGANISHWA_ADMIN_KEY', 'admin123')
 ADMIN_PASSWORD_HASH = generate_password_hash(ADMIN_PASSWORD, method='pbkdf2:sha256')
 GOOGLE_ADS_CLIENT = os.environ.get('GOOGLE_ADS_CLIENT', '').strip() or 'ca-pub-5357998343465142'
-GOOGLE_ADS_SLOT = os.environ.get('GOOGLE_ADS_SLOT', '')
+GOOGLE_ADS_SLOT = os.environ.get('GOOGLE_ADS_SLOT', '').strip()
+GOOGLE_ADS_PREVIEW = os.environ.get('GOOGLE_ADS_PREVIEW') == '1'
 GOOGLE_ANALYTICS_MEASUREMENT_ID = os.environ.get('GOOGLE_ANALYTICS_MEASUREMENT_ID', 'G-NGWBW4D42X').strip()
 API_CORS_ORIGIN = os.environ.get('API_CORS_ORIGIN', '*')
 SPONSOR_NAME = os.environ.get('SPONSOR_NAME', '')
@@ -95,7 +105,7 @@ INFO_PAGES = {
     'about': {'title': 'About Unganishwa', 'intro': 'Unganishwa brings trusted East African reporting into one clear, reader-friendly briefing.', 'sections': [('Our purpose', 'We help readers follow the stories shaping Tanzania, Kenya, Uganda, Rwanda and Burundi without losing the local context.'), ('How it works', 'Our platform collects stories from reviewed publishers, organises them by region and topic, and always links readers to the original report.'), ('Our standard', 'Clarity, source transparency and regional relevance guide how stories appear on Unganishwa.')]},
     'privacy': {
         'title': 'Privacy Policy',
-        'updated': '29 September 2026',
+        'updated': '1 January 2026',
         'intro': 'This policy explains how Unganishwa handles information when you browse unganishwa.com, subscribe, send feedback, or use the connected subscription and feedback services. It also explains advertising cookies and your privacy choices.',
         'sections': [
             ('About this service',
@@ -391,6 +401,7 @@ def inject_analytics_link():
         'public_countries': COUNTRIES,
         'google_ads_client': GOOGLE_ADS_CLIENT,
         'google_ads_slot': GOOGLE_ADS_SLOT,
+        'google_ads_preview': GOOGLE_ADS_PREVIEW,
         'google_analytics_measurement_id': GOOGLE_ANALYTICS_MEASUREMENT_ID,
         'sponsor_name': SPONSOR_NAME,
         'sponsor_url': SPONSOR_URL,

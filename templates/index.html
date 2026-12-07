@@ -1,23 +1,17 @@
 {% extends 'public_base.html' %}
-{% macro story_label(article) %}
-{{ article.topic or topic }} <span>·</span> {{ article.source }}
-{%- endmacro %}
+{% macro story(article, class_name, show_summary=false) %}
+<article class="{{ class_name }}">
+  <h3><a href="{{ article.link|default('#') }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a></h3>
+  {% if show_summary %}
+    {% set summary = article.summary|public_summary %}
+    {% if summary %}<p class="edition-story-summary">{{ summary|truncate(245) }}</p>{% endif %}
+  {% endif %}
+  {% set published = article.published|edition_publication %}
+  <p class="edition-story-meta"><span>{{ article.source }}</span>{% if published %} <span aria-hidden="true">·</span> {{ published }}{% endif %}</p>
+</article>
+{% endmacro %}
 {% block content %}
 <main class="container editorial-page">
-  {% if request.endpoint == 'index' and page == 1 and not query and topic == 'Top Stories' %}
-  <section class="edition-hero">
-    <div class="hero-copy">
-      <h1>Many voices.<br>One region.</h1>
-      <p>News from East African publishers, all in one place.</p>
-      <div class="hero-actions">
-        <a class="edition-button edition-button-amber" href="#briefing">Read the briefing <span aria-hidden="true">→</span></a>
-        <small>Every story links to its original source.</small>
-      </div>
-    </div>
-    <img src="{{ url_for('static', filename='editorial/dar-waterfront.jpg') }}" alt="The Dar es Salaam waterfront" width="997" height="324" fetchpriority="high">
-  </section>
-  {% endif %}
-
   <section id="briefing" class="edition-briefing" aria-label="News">
     <div class="edition-tools">
       <div class="edition-selectors">
@@ -50,59 +44,37 @@
     {% endif %}
     <div class="edition-heading">
       <div>
-        <p>{{ country_info.name }} · {{ language }}</p>
-        <h2 class="edition-section-title">{{ 'Search results' if query else topic_heading }}</h2>
+        <p>{{ country_info.name }}{% if language != 'Original' %} · {{ language }}{% endif %}</p>
+        <h1 class="edition-section-title">{{ 'Search results' if query else ('Today’s headlines' if topic == 'Top Stories' and page == 1 else topic_heading) }}</h1>
       </div>
       <small>{{ total }} {{ 'story' if total == 1 else 'stories' }}{% if updated %} · Updated {{ updated }} EAT{% elif not total %} · Awaiting news{% endif %}</small>
     </div>
     {% if articles %}
       {% set featured = page == 1 and not query %}
       {% if featured %}
-      <div class="edition-cards">
-        {% for article in articles[:3] %}
-        <article class="edition-card" id="story-{{ loop.index }}">
-          <div class="publisher-art" data-accent="{{ loop.index }}" aria-hidden="true"><span>{{ (article.source or 'U')[:1]|upper }}</span></div>
-          <div class="edition-card-copy">
-            <p class="edition-story-meta">{{ story_label(article) }}</p>
-            <h3><a href="{{ article.link|default('#') }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a></h3>
-            <p>{{ article.summary|striptags|truncate(150) }}</p>
-            <a class="edition-source" href="{{ article.link|default('#') }}" target="_blank" rel="noopener noreferrer">Read at the source ↗</a>
-          </div>
-        </article>
-        {% endfor %}
+      <div class="edition-cards{% if articles|length == 1 %} edition-single-lead{% endif %}">
+        {{ story(articles[0], 'edition-card edition-main-story', true) }}
+        {% if articles|length > 1 %}
+        <div class="edition-side-stories">
+          {% for article in articles[1:3] %}
+          {{ story(article, 'edition-card') }}
+          {% endfor %}
+        </div>
+        {% endif %}
       </div>
       {% endif %}
       {% set remaining = articles[3:] if featured else articles %}
-      <section id="latest" class="edition-latest {% if featured and remaining %}with-sidebar{% endif %}">
-        <div>
-          {% if remaining %}
-          <h2 class="edition-section-title">{{ 'Latest stories' if featured else 'News' }}</h2>
+      <section id="latest" class="edition-latest">
+        {% if remaining %}
+        <h2 class="edition-section-title">{{ 'Latest stories' if featured else 'News' }}</h2>
+        <div class="edition-latest-grid{% if not featured %} edition-archive{% endif %}">
           {% for article in remaining %}
-          <article class="edition-story-row" id="story-{{ loop.index + (3 if featured else 0) }}">
-            <div class="publisher-art" aria-hidden="true"><span>{{ (article.source or 'U')[:1]|upper }}</span></div>
-            <div>
-              <p class="edition-story-meta">{{ story_label(article) }}</p>
-              <h3><a href="{{ article.link|default('#') }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a></h3>
-              <p>{{ article.summary|striptags|truncate(170) }}</p>
-              <small>{{ article.published }}</small>
-            </div>
-            <a class="edition-source row-arrow" href="{{ article.link|default('#') }}" target="_blank" rel="noopener noreferrer" aria-label="Read at the source: {{ article.title }}">↗</a>
-          </article>
-          {% if loop.index == 4 and google_ads_client and google_ads_slot %}
-          <div class="ad-slot" aria-label="Advertisement"><span>Advertisement</span><ins class="adsbygoogle" data-ad-client="{{ google_ads_client }}" data-ad-slot="{{ google_ads_slot }}" data-ad-format="auto" data-full-width-responsive="true"></ins><script>(window.adsbygoogle=window.adsbygoogle||[]).push({});</script></div>
+          {{ story(article, 'edition-story-row', not featured) }}
+          {% if loop.index == 4 %}
+          {% include '_ad_slot.html' %}
           {% endif %}
           {% endfor %}
-          {% endif %}
         </div>
-        {% if featured and remaining %}
-        <aside class="edition-quick">
-          <h2 class="edition-section-title">Also in the briefing</h2>
-          <ol>
-            {% for article in articles[:5] %}
-            <li><a href="#story-{{ loop.index }}">{{ article.title }}</a></li>
-            {% endfor %}
-          </ol>
-        </aside>
         {% endif %}
       </section>
     {% else %}
@@ -114,36 +86,13 @@
     {% include '_pagination.html' %}
   </section>
 
-  <section class="edition-discover" id="discover">
-    <div class="container">
-      <h2 class="edition-section-title">Explore East Africa</h2>
-      <div class="edition-countries">
-        {% for key, info in countries.items() %}
-        <a href="{{ url_for('edition', country=key, topic_slug=topic_slugs['Top Stories'], language=language) }}#briefing">
-          <img src="{{ url_for('static', filename='editorial/' ~ key ~ '.jpg', v='2') }}" alt="" width="768" height="342" loading="lazy" decoding="async">
-          <span><strong>{{ info.name }}</strong> <span aria-hidden="true">→</span></span>
-        </a>
-        {% endfor %}
-      </div>
-    </div>
-  </section>
-
-  <section class="edition-topic-directory">
-    <h2 class="edition-section-title">Browse by topic</h2>
-    <nav class="edition-topics" aria-label="Explore topics">
-      {% for item in topics if item != 'Top Stories' %}
-      <a href="{{ url_for('edition', country=country, topic_slug=topic_slugs[item], language=language) }}#briefing">{{ item }}</a>
+  <section class="edition-discover" id="discover" aria-labelledby="country-directory-title">
+    <h2 class="edition-section-title" id="country-directory-title">Explore East Africa</h2>
+    <ul class="edition-countries">
+      {% for key, info in countries.items() %}
+      <li><a href="{{ url_for('edition', country=key, topic_slug=topic_slugs['Top Stories'], language=language) }}#briefing"{% if key == country and topic == 'Top Stories' and not query and page == 1 %} aria-current="page"{% endif %}>{{ info.name }}</a></li>
       {% endfor %}
-    </nav>
-  </section>
-
-  <section class="edition-about" id="about-unganishwa">
-    <div>
-      <h2 class="edition-section-title">About Unganishwa</h2>
-      <p>We gather news from publishers across the region. Every story links to its original source.</p>
-      <a class="edition-source" href="/about">Read more ↗</a>
-    </div>
-    <img src="{{ url_for('static', filename='editorial/street-scene.jpg') }}" alt="Daily life in an East African city" width="408" height="178" loading="lazy">
+    </ul>
   </section>
 
   <div class="edition-bottom-grid">
@@ -153,12 +102,11 @@
       <details><summary>How do I find news from my country?</summary><p>Use the <a href="#briefing">country selector</a> or pick an edition in <a href="#discover">Explore East Africa</a>.</p></details>
     </section>
     <section class="edition-newsletter" id="newsletter">
-      <h2>Get the briefing by email</h2>
-      <p>Subscribe to the East Africa news briefing.</p>
+      <h2>News by email</h2>
       <form action="{{ url_for('subscribe') }}" method="post">
         <label class="edition-visually-hidden" for="edition-email">Email address</label>
         <input id="edition-email" type="email" name="email" placeholder="Email address" required>
-        <button class="edition-button edition-button-amber" type="submit">Subscribe</button>
+        <button class="edition-button" type="submit">Subscribe</button>
       </form>
       {% if request.args.get('subscribed') == 'success' %}<p role="status">You’re subscribed.</p>
       {% elif request.args.get('subscribed') == 'invalid' %}<p role="status">Enter a valid email address.</p>{% endif %}

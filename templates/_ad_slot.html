@@ -1,0 +1,13 @@
+{% if google_ads_preview or (google_ads_client and google_ads_slot) %}
+<div class="edition-ad{% if google_ads_preview %} edition-ad-preview{% endif %}" aria-label="Advertisement">
+  <span>Advertisement</span>
+  {% if not google_ads_preview %}
+  <ins class="adsbygoogle"
+       data-ad-client="{{ google_ads_client }}"
+       data-ad-slot="{{ google_ads_slot }}"
+       data-ad-format="auto"
+       data-full-width-responsive="true"></ins>
+  <script>(window.adsbygoogle = window.adsbygoogle || []).push({});</script>
+  {% endif %}
+</div>
+{% endif %}

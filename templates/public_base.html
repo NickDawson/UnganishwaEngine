@@ -4,14 +4,14 @@
 {% endmacro %}
 {% block body_class %}edition-site{% endblock %}
 {% block page_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='editorial/edition.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='editorial/edition.css', v='newsroom-5') }}">
 {% endblock %}
 {% block masthead %}
 <header class="edition-masthead">
   <div class="container masthead-inner">
     {{ wordmark() }}
     <nav aria-label="Main navigation">
-      <a class="edition-button" href="{{ url_for('index') }}#briefing">News</a>
+      <a href="{{ url_for('index') }}#briefing">News</a>
       <a href="{{ url_for('index') }}#discover">Explore the region</a>
       <a href="/about"{% if request.path == '/about' %} aria-current="page"{% endif %}>About</a>
       <a href="{{ url_for('search') }}"{% if request.endpoint == 'search' %} aria-current="page"{% endif %}>Search</a>
