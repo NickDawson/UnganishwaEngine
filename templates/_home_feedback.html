@@ -1,8 +1,8 @@
 <section id="reader-feedback" class="home-feedback" aria-labelledby="reader-feedback-title">
   <header class="feedback-intro-panel">
-    <h2 id="reader-feedback-title">Share your feedback</h2>
-    <p>Tell us what you’d like to see or what we can improve.</p>
-    <small>Your feedback is shared privately with our team.</small>
+    <h2 class="edition-section-title" id="reader-feedback-title">Contact Unganishwa</h2>
+    <p><a class="edition-source" href="mailto:info@unganishwa.com">info@unganishwa.com</a></p>
+    <small>Enter your email so our team can reply.</small>
   </header>
   <form method="post" action="{{ request.full_path.rstrip('?') }}#reader-feedback" id="home-feedback-form">
     <p class="feedback-status" role="status" aria-live="polite">{% if received %}Thank you for your feedback! Your message has reached our team.{% elif errors %}Please check the highlighted fields below.{% endif %}</p>

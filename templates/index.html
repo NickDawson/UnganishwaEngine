@@ -10,7 +10,12 @@
   <p class="edition-story-meta"><span>{{ article.source }}</span>{% if published %} <span aria-hidden="true">·</span> {{ published }}{% endif %}</p>
 </article>
 {% endmacro %}
+{% macro topic_link(item, label) %}
+<a href="{{ url_for('edition', country=country, topic_slug=topic_slugs[item], language=language) }}#briefing"{% if item == topic %} aria-current="page"{% endif %}>{{ label }}</a>
+{% endmacro %}
 {% block content %}
+{% set primary_slugs = ['top-stories', 'world', 'national', 'business', 'sports'] %}
+{% set short_labels = {'world': 'World', 'national': 'National', 'business': 'Business'} %}
 <main class="container editorial-page">
   <section id="briefing" class="edition-briefing" aria-label="News">
     <div class="edition-tools">
@@ -22,6 +27,14 @@
           {% endfor %}
         </select>
       </div>
+      <details class="edition-topic-menu edition-mobile-topics">
+        <summary>{{ 'Mada' if label_language == 'sw' else 'Categories' }} <strong>{{ topic_labels[topic] }}</strong></summary>
+        <nav aria-label="News topics">
+          {% for item in topics %}
+          {{ topic_link(item, topic_labels[item]) }}
+          {% endfor %}
+        </nav>
+      </details>
       <form class="edition-find" method="get" action="{{ url_for('edition', country=country, topic_slug=topic_slugs[topic], subcategory_slug=subcategory_slug) }}#briefing">
         <input type="hidden" name="language" value="{{ language }}">
         <label class="edition-visually-hidden" for="edition-query">Search this edition</label>
@@ -29,10 +42,22 @@
         <button class="edition-button" type="submit">Search</button>
       </form>
     </div>
-    <nav class="edition-topics" aria-label="News topics">
+    <nav class="edition-topics edition-primary-topics" aria-label="News topics">
       {% for item in topics %}
-      <a href="{{ url_for('edition', country=country, topic_slug=topic_slugs[item], language=language) }}#briefing" {% if item == topic %}aria-current="page"{% endif %}>{{ topic_labels[item] }}</a>
+      {% if topic_slugs[item] in primary_slugs or item == topic %}
+      {{ topic_link(item, short_labels.get(topic_slugs[item], topic_labels[item]) if label_language != 'sw' else topic_labels[item]) }}
+      {% endif %}
       {% endfor %}
+      <details class="edition-topic-menu">
+        <summary>{{ 'Zaidi' if label_language == 'sw' else 'More' }}</summary>
+        <div>
+          {% for item in topics %}
+          {% if topic_slugs[item] not in primary_slugs and item != topic %}
+          {{ topic_link(item, topic_labels[item]) }}
+          {% endif %}
+          {% endfor %}
+        </div>
+      </details>
     </nav>
     {% if subcategories %}
     <nav class="edition-topics edition-subtopics" aria-label="News subcategories">
@@ -99,24 +124,24 @@
   </section>
 
   <div class="edition-bottom-grid">
-    <section class="edition-faq">
-      <h2 class="edition-section-title">Frequently asked questions</h2>
-      <details><summary>Where does the news come from?</summary><p>Stories come from East African publishers. Each article links to the publisher’s website.</p></details>
-      <details><summary>How do I find news from my country?</summary><p>Use the <a href="#briefing">country selector</a> or pick an edition in <a href="#discover">Explore East Africa</a>.</p></details>
-    </section>
     <section class="edition-newsletter" id="newsletter">
-      <h2>News by email</h2>
+      <h2 class="edition-section-title">News by email</h2>
       <form action="{{ url_for('subscribe') }}" method="post">
-        <label class="edition-visually-hidden" for="edition-email">Email address</label>
-        <input id="edition-email" type="email" name="email" placeholder="Email address" required>
+        <label for="edition-email">Email address</label>
+        <input id="edition-email" type="email" name="email" autocomplete="email" required>
         <button class="edition-button" type="submit">Subscribe</button>
       </form>
       {% if request.args.get('subscribed') == 'success' %}<p role="status">You’re subscribed.</p>
       {% elif request.args.get('subscribed') == 'invalid' %}<p role="status">Enter a valid email address.</p>{% endif %}
     </section>
+    {% include '_home_feedback.html' %}
   </div>
 
-  {% include '_home_feedback.html' %}
+  <section class="edition-faq">
+    <h2 class="edition-section-title">Frequently asked questions</h2>
+    <details><summary>Where does the news come from?</summary><p>Stories come from East African publishers. Each article links to the publisher’s website.</p></details>
+    <details><summary>How do I find news from my country?</summary><p>Use the <a href="#briefing">country selector</a> or pick an edition in <a href="#discover">Explore East Africa</a>.</p></details>
+  </section>
 
   <section class="edition-app" id="download-app">
     <div><h2>Unganishwa for Android</h2><p>Follow the countries and topics you care about on your phone.</p></div>

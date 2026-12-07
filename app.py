@@ -669,7 +669,7 @@ def edition(country, topic_slug, subcategory_slug=None):
 
 @app.before_request
 def public_language_preference():
-    if request.endpoint not in {'index', 'edition', 'search', 'information_page', 'public_feedback', 'shared_story'}:
+    if request.endpoint not in {'index', 'edition', 'search', 'information_page', 'public_feedback', 'contact', 'shared_story'}:
         return
     country = (request.view_args or {}).get('country') or (
         request.args.get('country') if request.endpoint == 'index' else None
@@ -839,7 +839,6 @@ def sitemap_xml():
 @app.route('/terms')
 @app.route('/editorial-policy')
 @app.route('/corrections')
-@app.route('/contact')
 def information_page():
     slug = request.path.strip('/')
     page = INFO_PAGES[slug]
@@ -848,17 +847,20 @@ def information_page():
 
 
 @app.route('/feedback', methods=['GET', 'POST'])
+@app.route('/contact', methods=['GET', 'POST'], endpoint='contact')
 def public_feedback():
+    is_contact = request.endpoint == 'contact'
     values = {field: '' for field in ('name', 'country', 'email', 'comment')}
     errors = {}
     if request.method == 'POST':
         values, errors = submit_reader_feedback()
         if not errors:
             session['feedback_received'] = True
-            return redirect(url_for('public_feedback'), code=303)
+            return redirect(url_for(request.endpoint), code=303)
     received = session.pop('feedback_received', False) if request.method == 'GET' else False
     return render_public_page('feedback.html', values=values, errors=errors, received=received,
-                           seo_title='Share your feedback | Unganishwa'), 400 if errors else 200
+                           contact_page=INFO_PAGES['contact'] if is_contact else None,
+                           seo_title='Contact Unganishwa' if is_contact else 'Share your feedback | Unganishwa'), 400 if errors else 200
 
 
 @app.template_global()

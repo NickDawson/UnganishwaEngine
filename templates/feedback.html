@@ -2,11 +2,22 @@
 {% block content %}
 <main class="container public-page">
   <div class="home-feedback public-feedback">
-  <section class="feedback-intro-panel"><h1>Share your feedback</h1><p>A suggestion, a question or something we can do better? We would love to hear from you.</p><small>Your name, country, email address and comment are shared privately with our team to improve Unganishwa. They will not appear publicly.</small></section>
+  <section class="feedback-intro-panel">
+    {% if contact_page %}
+    <h1>{{ contact_page.title }}</h1>
+    <p>{{ contact_page.intro }}</p>
+    <p><a class="edition-source" href="mailto:info@unganishwa.com">info@unganishwa.com</a></p>
+    <p>{{ contact_page.sections[1][1] }}</p>
+    {% else %}
+    <h1>Share your feedback</h1>
+    <p>A suggestion, a question or something we can do better? We would love to hear from you.</p>
+    {% endif %}
+    <small>Enter your email so our team can reply. We keep your feedback private.</small>
+  </section>
   <section class="feedback-form-panel" aria-label="Share feedback">
     {% if received %}<div class="feedback-success" role="status"><strong>Thank you for your feedback!</strong><p>Your message has been received by our team.</p><a href="{{ url_for('index') }}">Back to the news →</a></div>{% else %}
     {% if errors %}<p role="alert" class="feedback-error">Please check the highlighted fields below.</p>{% endif %}
-    <form action="{{ url_for('public_feedback') }}" method="post">
+    <form action="{{ url_for(request.endpoint) }}" method="post">
       <div class="feedback-fields">
       {% for field, label, limit in [('name', 'Your name', 100), ('country', 'Your country', 100), ('email', 'Email address', 254), ('comment', 'Your comment', 2000)] %}
       <div class="feedback-field feedback-{{ field }}"><label for="feedback-{{ field }}">{{ label }}</label>
