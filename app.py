@@ -948,6 +948,15 @@ def admin_dashboard():
         SELECT day, page_views FROM traffic_daily WHERE day BETWEEN ? AND ?
     ''', (dates[0].isoformat(), today.isoformat())).fetchall()}
     trend = [(day, totals.get(day.isoformat(), 0)) for day in dates]
+    country_names = {country['code']: country['name'] for country in COUNTRIES.values()}
+    country_views = {}
+    for row in execute_sql(db, '''
+        SELECT day, country_code, page_views FROM visitor_country_daily
+        WHERE day BETWEEN ? AND ? AND page_views > 0
+        ORDER BY day, page_views DESC, country_code
+    ''', (dates[0].isoformat(), today.isoformat())).fetchall():
+        name = country_names.get(row['country_code'], row['country_code'])
+        country_views.setdefault(row['day'], []).append((name, row['page_views']))
     tick_step = max(1, (max(views for _, views in trend) + 3) // 4)
     chart_ticks = list(range(4 * tick_step, -1, -tick_step))
     summary = audience_summary(db, today)
@@ -964,6 +973,7 @@ def admin_dashboard():
     ''', (user['id'],)).fetchone()['count']
     return render_template('admin_dashboard.html', queue=queue, countries=COUNTRIES,
                            trend=trend, chart_ticks=chart_ticks, editions=editions,
+                           country_views=country_views,
                            feedback=feedback, unread=unread, **summary)
 
 

@@ -392,7 +392,14 @@ class NewsroomTests(unittest.TestCase):
         page = BeautifulSoup(dashboard.text, 'html.parser')
         self.assertEqual(page.select('.dashboard-metrics dd')[2].get_text(strip=True), '2')
         self.assertEqual(len(page.select('.dashboard-chart li')), 7)
-        self.assertEqual(len(page.select_one('.dashboard-chart-line')['points'].split()), 7)
+        self.assertEqual(len(page.select('.dashboard-chart-column')), 7)
+        self.assertEqual(page.select('.dashboard-chart-value')[-1].get_text(strip=True), '3')
+        self.assertEqual(page.select_one('.dashboard-chart-column[aria-pressed="true"]')['aria-controls'],
+                         'traffic-detail-7')
+        self.assertEqual(len(page.select('.dashboard-traffic-details section[hidden]')), 6)
+        detail = page.select_one('#traffic-detail-7').get_text(' ', strip=True)
+        self.assertIn('Tanzania · 2 views', detail)
+        self.assertIn('Kenya · 1 view', detail)
         editions = {row.span.get_text(strip=True): row.strong.get_text(strip=True)
                     for row in page.select('.dashboard-editions li')}
         self.assertEqual(set(editions), {country['name'] for country in self.module.COUNTRIES.values()})

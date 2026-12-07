@@ -18,32 +18,44 @@
     {% if newsroom_user.role == 'admin' %}
     <section class="dashboard-panel">
       <header><h2>Traffic over time</h2><small>Last 7 days · UTC</small></header>
-      {% set points -%}
-      {% for _, views in trend %}{{ 30 + loop.index0 * 60 }},{{ (128 * (1 - views / chart_ticks[0]))|round(2) }} {% endfor %}
-      {%- endset %}
       <div class="dashboard-chart">
         <div class="dashboard-chart-axis" aria-hidden="true">
           {% for tick in chart_ticks %}<span>{{ '{:,}'.format(tick) }}</span>{% endfor %}
         </div>
-        <svg class="dashboard-chart-plot" viewBox="0 0 420 144" preserveAspectRatio="none" aria-hidden="true">
-          <g transform="translate(0 8)">
-            {% for tick in chart_ticks %}
-            <line class="dashboard-chart-gridline" x1="0" x2="420" y1="{{ loop.index0 * 32 }}" y2="{{ loop.index0 * 32 }}"></line>
-            {% endfor %}
-            <polygon class="dashboard-chart-area" points="30,128 {{ points }} 390,128"></polygon>
-            <polyline class="dashboard-chart-line" points="{{ points }}"></polyline>
-            {% for day, views in trend %}
-            <ellipse class="dashboard-chart-point" cx="{{ 30 + loop.index0 * 60 }}" cy="{{ (128 * (1 - views / chart_ticks[0]))|round(2) }}" rx="4" ry="4">
-              <title>{{ day.strftime('%d %b') }} · {{ '{:,}'.format(views) }} views</title>
-            </ellipse>
-            {% endfor %}
-          </g>
-        </svg>
+        <div class="dashboard-chart-stage">
+        {% for day, views in trend %}
+        {% set detail_id = 'traffic-detail-' ~ loop.index %}
+        <button type="button" class="dashboard-chart-column"
+                aria-label="{{ day.strftime('%d %b') }}, {{ '{:,}'.format(views) }} views. Show visitor countries"
+                aria-pressed="{{ 'true' if loop.last else 'false' }}"
+                aria-controls="{{ detail_id }}" data-traffic-day="{{ detail_id }}">
+          <span class="dashboard-chart-value">{{ '{:,}'.format(views) }}</span>
+          <span class="dashboard-chart-track" aria-hidden="true"><i style="height: {{ (views / chart_ticks[0] * 100)|round(2) }}%"></i></span>
+        </button>
+        {% endfor %}
+        </div>
         <ol class="dashboard-chart-dates" aria-label="Daily page views">
           {% for day, views in trend %}
           <li><time datetime="{{ day.isoformat() }}">{{ day.strftime('%d %b') }}</time><span class="admin-visually-hidden"> · {{ '{:,}'.format(views) }} views</span></li>
           {% endfor %}
         </ol>
+      </div>
+      <div class="dashboard-traffic-details" aria-live="polite">
+        {% for day, views in trend %}
+        <section id="traffic-detail-{{ loop.index }}"{% if not loop.last %} hidden{% endif %}>
+          <h3>Visitor countries <small>{{ day.strftime('%d %b %Y') }} · {{ '{:,}'.format(views) }} total views</small></h3>
+          {% set origins = country_views.get(day.isoformat(), []) %}
+          {% if origins %}
+          <ul class="dashboard-traffic-countries">
+            {% for name, country_total in origins %}
+            <li><span{% if name|length == 2 %} data-country-code="{{ name }}"{% endif %}>{{ name }}</span> <strong>· {{ '{:,}'.format(country_total) }} {{ 'view' if country_total == 1 else 'views' }}</strong></li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="dashboard-empty">No country data for this date.</p>
+          {% endif %}
+        </section>
+        {% endfor %}
       </div>
     </section>
     {% endif %}
@@ -64,9 +76,16 @@
       <ul class="dashboard-items dashboard-editions">
         {% for name, visits in editions %}
         <li>
-          <span>{{ name }}</span>
-          <div class="dashboard-edition-track" aria-hidden="true"><i style="width: {{ (visits / (editions[0][1] or 1) * 100)|round(2) }}%"></i></div>
-          <strong>{{ '{:,}'.format(visits) }} views</strong>
+          <button type="button" class="dashboard-edition-button" aria-expanded="false"
+                  aria-controls="dashboard-tooltip" data-dashboard-detail="edition-detail-{{ loop.index }}">
+            <span>{{ name }}</span>
+            <span class="dashboard-edition-track" aria-hidden="true"><i style="width: {{ (visits / (editions[0][1] or 1) * 100)|round(2) }}%"></i></span>
+            <strong>{{ '{:,}'.format(visits) }} views</strong>
+          </button>
+          <template id="edition-detail-{{ loop.index }}">
+            <strong>{{ name }}</strong>
+            <span>{{ '{:,}'.format(visits) }} edition views</span>
+          </template>
         </li>
         {% endfor %}
       </ul>
@@ -84,4 +103,8 @@
     {% endif %}
   </div>
 </main>
+{% if newsroom_user.role == 'admin' %}
+<div class="dashboard-tooltip" id="dashboard-tooltip" role="region" aria-label="Chart details" aria-live="polite" hidden></div>
+<script src="{{ url_for('static', filename='humdash/dashboard.js') }}" defer></script>
+{% endif %}
 {% endblock %}
