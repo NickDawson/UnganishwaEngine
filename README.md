@@ -468,9 +468,25 @@ Open a team or competition to see up to ten recent confirmed reports.
 
 ### Fixtures and live scores (admin only)
 
-Set `API_FOOTBALL_KEY` in the server environment for the web service and a single
-football worker. Use a direct API-Sports key, not a RapidAPI key. Keep it out of Git.
-Restart the web service to initialise the tables. In Admin → Sports Intelligence →
+After pulling, install requirements in the service virtual environment and restart
+Gunicorn and the football worker. Open Admin → Sports Intelligence → Settings
+over HTTPS. Paste a direct API-Sports key from Account → My Access, then click
+Test & save. Verification uses the provider's /status endpoint before replacing a key.
+The saved credential takes precedence over the optional API_FOOTBALL_KEY environment
+variable. Removing the stored credential restores that fallback if present. Rotate
+a compromised key on the provider dashboard, including any old environment fallback.
+
+The encrypted credential is shared through the newsroom database. The first save
+creates a private 0600 Fernet key file named .sports-master.key beside the newsroom
+database path in UNGANISHWA_DATA_DIR (the app directory by default). Set
+SPORTS_MASTER_KEY_FILE to an absolute private persistent path outside the web root
+to override it. Its parent directory must exist. The web process must be able to
+create the file on first save, and both services must read the same file, including
+when using PostgreSQL or multiple hosts. Back it up separately from the database.
+Without this file the stored credential cannot be read. Never publish the file or
+include it in a deployment artifact.
+
+In Admin → Sports Intelligence →
 Fixtures & live scores, choose an EAT date and click Sync once, or run
 `python -m flask --app app sports-fixtures` for today. Use `--day YYYY-MM-DD` for one date.
 
@@ -497,9 +513,7 @@ evaluation, not minute-by-minute scoring.
 
 ### Match statistics (admin only)
 
-Use the same direct API-Football key (Account → My Access at
-https://dashboard.api-football.com/) in the environment of both Gunicorn and
-the football worker. No additional statistics key is needed.
+Statistics use the same Sports settings as fixtures.
 
 Open Fixtures & live scores → Stats. Sync statistics calls /fixtures/statistics
 once for a live or completed match. Follow match opts a fixture into automatic
@@ -510,3 +524,14 @@ The score and statistics have independent timestamps. If coverage is missing
 or a request fails, previous figures stay visible with their original timestamp.
 The one-minute browser refresh reads only the database. Restart both processes
 after deploying. With a small daily quota, start with one manual sync.
+
+### Market Odds (admin only)
+
+Sync fixtures for the selected EAT date first. Open Market Odds or the Odds link
+beside a match. Select a scheduled fixture before kickoff and click Sync odds.
+The app requests pre-match /odds pages for that fixture using the shared daily
+quota, up to ten pages. Browsing saved prices does not call API-Football.
+Incomplete responses retain the previous snapshot. Rescheduled matches and changed
+participants require a fresh snapshot. Market availability depends on the provider.
+Only decimal full-time 1X2, total goals lines, both teams to score and double chance
+are displayed. No live odds or model probabilities are published.

@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 import json
 import math
 import logging
-import os
 
 from flask import abort, redirect, render_template, request, url_for
 
@@ -58,7 +57,7 @@ def comparison(data, match):
         yield dict(label=label, home=display(pair[0]), away=display(pair[1]), share=share)
 
 
-def register_stats(bp, room, fetch, sync_error, positive):
+def register_stats(bp, room, fetch, sync_error, positive, get_key):
     sql = room.sql
     with room.db() as db:
         if room.postgres:
@@ -127,7 +126,7 @@ def register_stats(bp, room, fetch, sync_error, positive):
         return render_template('football_statistics.html', match=match, rows=list(comparison(data,match)),
                                error=error, eligible=match['code'] in ELIGIBLE,
                                can_follow=match['code'] in (*ELIGIBLE, 'NS','TBD') and match['code'] not in FINAL,
-                               configured=bool(os.getenv('API_FOOTBALL_KEY','').strip()),
+                               configured=bool(get_key()),
                                used=usage['calls'] if usage else 0, limit=positive('FOOTBALL_DAILY_LIMIT',90))
 
     def sync_followed(day):

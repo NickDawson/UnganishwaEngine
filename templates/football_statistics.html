@@ -7,7 +7,7 @@
     <a href="{{ url_for('sports.fixtures',day=match.day) }}">Back to fixtures →</a>
   </header>
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-  {% if not configured %}<p>Set API_FOOTBALL_KEY on the server to enable statistics.</p>{% endif %}
+  {% if not configured %}<p>Open <a href="{{ url_for('sports.settings') }}">Sports settings</a> to enable statistics.</p>{% endif %}
   <section class="dashboard-panel" id="match-panel">
     <header><h2>{{ match.league }}</h2><small>{{ match.kickoff|east_africa_time }} EAT</small></header>
     <div class="match-heading">

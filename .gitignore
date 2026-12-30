@@ -7,3 +7,6 @@ __pycache__/
 !.env.example
 .vscode/
 .kilo
+
+.sports-master.key
+.sports-key-*

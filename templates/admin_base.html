@@ -57,8 +57,10 @@
         {{ nav_item('sports.inbox', 'Sports news inbox', 'file-text') }}
         {{ nav_item('sports.analysis', 'AI analysis', 'boxes') }}
         {{ nav_item('sports.fixtures', 'Fixtures & live scores', 'calendar', 'sports.statistics') }}
+        {{ nav_item('sports.odds', 'Market Odds', 'chart-column') }}
         {{ nav_item('sports.teams', 'Teams', 'users', 'sports.entity' if request.view_args and request.view_args.kind == 'teams' else none) }}
         {{ nav_item('sports.competitions', 'Competitions', 'calendar', 'sports.entity' if request.view_args and request.view_args.kind == 'competitions' else none) }}
+        {{ nav_item('sports.settings', 'Settings', 'settings') }}
       </div>
       <p class="admin-nav-heading">Audience</p>
       <div class="admin-nav-group">

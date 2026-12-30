@@ -1,0 +1,73 @@
+{% extends 'admin_base.html' %}
+{% block title %}Market Odds{% endblock %}
+{% block content %}
+<main class="admin-dashboard sports-admin">
+  <header class="dashboard-heading">
+    <h1>Market Odds</h1>
+    <a href="{{ url_for('sports.fixtures',day=day) }}">Fixtures &amp; live scores →</a>
+  </header>
+  <section class="dashboard-panel">
+    <header><h2>Pre-match comparison</h2><small>API-Football · {{ used }} / {{ limit }} local requests today (UTC)</small></header>
+    <form class="sports-link" method="get">
+      <label>Match date (EAT)<input class="form-control" type="date" name="day" required value="{{ day }}"></label>
+      <button class="dashboard-primary">Show day</button>
+    </form>
+    {% if matches %}
+    <form class="sports-link" method="get">
+      <input type="hidden" name="day" value="{{ day }}">
+      <label>Fixture<select name="fixture" class="form-select">
+        {% for item in matches %}
+        <option value="{{ item.id }}" {% if match and item.id==match.id %}selected{% endif %}>{{ item.kickoff|east_africa_time('%H:%M') }} · {{ item.league }} · {{ item.home_name }} vs {{ item.away_name }}{% if item.updated %} · Saved{% endif %}</option>
+        {% endfor %}
+      </select></label>
+      <button class="dashboard-primary">View odds</button>
+    </form>
+    {% else %}
+    <p>No fixtures saved for this date. <a href="{{ url_for('sports.fixtures',day=day) }}">Sync fixtures first →</a></p>
+    {% endif %}
+    {% if not configured %}<p><a href="{{ url_for('sports.settings') }}">Connect API-Football in Sports settings →</a></p>{% endif %}
+  </section>
+  {% if error %}<p role="alert" class="dashboard-panel">{{ error }}</p>{% endif %}
+  {% if match %}
+  <section class="dashboard-panel">
+    <header><h2>{{ match.home_name }} vs {{ match.away_name }}</h2><small>{{ match.kickoff|east_africa_time }} EAT · {{ match.code }}</small></header>
+    <p>Decimal prices from bookmakers. These are pre-match snapshots and may have changed since collection.</p>
+    {% if match.updated %}<strong>Last successful sync · {{ match.updated|east_africa_time }} EAT</strong>{% endif %}
+    {% if eligible and configured %}
+    <form method="post" class="sports-link" action="{{ url_for('sports.odds',day=day,fixture=match.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="fixture" value="{{ match.id }}">
+      <button class="dashboard-primary" {% if used>=limit %}disabled{% endif %}>Sync odds</button>
+      <small>Uses one request per provider page, up to 10. Viewing saved odds uses none.</small>
+    </form>
+    {% elif not eligible %}<p>Sync is only available for scheduled matches before kickoff.</p>{% endif %}
+    {% if not books %}<p>No odds saved for this fixture.</p>{% else %}<small> · {{ books|length }} bookmakers · — means unavailable</small>{% endif %}
+  </section>
+  {% if books %}
+  {% for code,market in markets.items() %}
+  <section class="dashboard-panel">
+    <header><h2>{{ market[0] }}</h2>
+      {% if code=='double' %}<small>1X home or draw · 12 either team wins · X2 draw or away</small>{% endif %}
+    </header>
+    {% for line in (lines if code=='totals' else ['']) %}
+    {% if code=='totals' %}<details {% if line=='2.5' or lines|length==1 %}open{% endif %}><summary style="cursor:pointer;padding:.6rem 0">{{ line }} goals</summary>{% endif %}
+    <div style="overflow:auto">
+      <table class="table" style="width:100%;font-variant-numeric:tabular-nums">
+        <thead><tr><th>Bookmaker</th>{% for value in market[1] %}<th>{{ value }}</th>{% endfor %}<th>Updated (EAT)</th></tr></thead>
+        <tbody>
+          {% for book in books if line in book.markets.get(code,{}) %}
+          <tr><th scope="row">{{ book.name }}</th>
+          {% for value in market[1] %}<td>{{ book.markets[code][line].get(value,'—') }}</td>{% endfor %}
+          <td>{{ book.updated|east_africa_time if book.updated else '—' }}</td></tr>
+          {% else %}<tr><td colspan="{{ market[1]|length + 2 }}">No prices reported for this market.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if code=='totals' %}</details>{% endif %}
+    {% else %}<p>No goal lines reported.</p>{% endfor %}
+  </section>
+  {% endfor %}
+  {% endif %}
+  {% endif %}
+</main>
+{% endblock %}

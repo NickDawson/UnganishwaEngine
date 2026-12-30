@@ -11,6 +11,8 @@ from flask import abort, redirect, render_template, request, url_for
 
 from sports_directory import clean, normalize
 from football_statistics import register_stats
+from sports_settings import register_settings
+from football_odds import register_odds
 
 ENDPOINT = 'https://v3.football.api-sports.io/fixtures'
 DOMESTIC = {'tanzania': ('ligi kuu bara', 'premier league'), 'kenya': ('fkf premier league', 'premier league'),
@@ -130,10 +132,11 @@ def register_fixtures(app, bp, room, zone):
             (provider_id(fixture['id']), day.isoformat(), kickoff.astimezone(timezone.utc).isoformat(),
              competition, home, away, clean(status['short'],12), clean(status['long']), *numbers, updated))
 
-    def fetch(path, params):
-        key = os.getenv('API_FOOTBALL_KEY','').strip()
+    get_key = register_settings(bp, room)
+
+    def fetch_page(path, params, key):
         if not key:
-            raise SyncError('Set API_FOOTBALL_KEY on the server before syncing.')
+            raise SyncError('Connect API-Football in Sports Intelligence → Settings.')
         now = datetime.now(timezone.utc)
         with room.db() as db:
             used = sql(db, """INSERT INTO football_usage(day,calls) VALUES (?,1)
@@ -142,23 +145,38 @@ def register_fixtures(app, bp, room, zone):
             if not used:
                 raise SyncError('Local daily request limit reached. The counter resets at 00:00 UTC.')
         try:
-            response = requests.get(ENDPOINT + path, params=params,
+            endpoint = 'https://v3.football.api-sports.io/odds' if path == '/odds' else ENDPOINT + path
+            response = requests.get(endpoint, params=params,
                                     headers={'x-apisports-key':key}, timeout=(4,25), allow_redirects=False)
             if response.status_code != 200:
                 raise SyncError(f'API-Football returned HTTP {response.status_code}. Check access and quota.')
             data = response.json()
-            if data.get('errors') or data.get('paging',{}).get('total',1) > 1:
+            paging = data.get('paging',{})
+            pages = paging.get('total',1)
+            if (data.get('errors') or type(pages) is not int or not 0 <= pages <= (10 if path=='/odds' else 1)
+                    or paging.get('current',1) != params.get('page',1)):
                 raise SyncError('Provider declined or returned an incomplete request. Check plan and season access.')
             rows = data['response']
             if not isinstance(rows,list) or len(rows) != data.get('results'):
                 raise ValueError('Invalid results')
-            return rows, now.isoformat()
+            return rows, now.isoformat(), pages
         except requests.RequestException:
-            raise SyncError('Could not reach API-Football. Previous scores were retained.') from None
+            raise SyncError('Could not reach API-Football. Previous data was retained.') from None
         except (ValueError,KeyError,AttributeError,TypeError,OverflowError):
-            raise SyncError('Unexpected fixture data. Previous scores were retained.') from None
+            raise SyncError('Unexpected football data. Previous data was retained.') from None
 
-    sync_followed = register_stats(bp, room, fetch, SyncError, positive)
+    def fetch(path, params):
+        key = get_key()
+        rows, stamp, pages = fetch_page(path,params,key)
+        for page in range(2,pages+1):
+            more, _, total = fetch_page(path,dict(params,page=page),key)
+            if total != pages or not more:
+                raise SyncError('Incomplete response. Previous data was retained.')
+            rows.extend(more)
+        return rows, stamp
+
+    register_odds(bp, room, zone, fetch, SyncError, positive, get_key)
+    sync_followed = register_stats(bp, room, fetch, SyncError, positive, get_key)
 
     def sync(day):
         rows, updated = fetch('', {'date':day.isoformat(),'timezone':'Africa/Dar_es_Salaam'})
@@ -173,7 +191,7 @@ def register_fixtures(app, bp, room, zone):
                     (day.isoformat(),updated))
             return len(selected)
         except (ValueError,KeyError,AttributeError,TypeError,OverflowError):
-            raise SyncError('Unexpected fixture data. Previous scores were retained.') from None
+            raise SyncError('Unexpected football data. Previous data was retained.') from None
 
     @bp.route('/fixtures', methods=['GET','POST'])
     def fixtures():
@@ -214,7 +232,7 @@ def register_fixtures(app, bp, room, zone):
                                leagues=leagues, competition=competition, day=day.isoformat(), dates=dates,
                                today=today.isoformat(), snapshot=snapshot, used=usage['calls'] if usage else 0,
                                limit=positive('FOOTBALL_DAILY_LIMIT',90), error=error,
-                               configured=bool(os.getenv('API_FOOTBALL_KEY','').strip()))
+                               configured=bool(get_key()))
 
     @app.cli.command('sports-fixtures')
     @click.option('--day', type=click.DateTime(formats=['%Y-%m-%d']))
@@ -223,10 +241,13 @@ def register_fixtures(app, bp, room, zone):
         """Import a day once or follow today's fixtures with a daily request budget."""
         if day and watch:
             raise click.UsageError('Use either --day or --watch.')
-        if not os.getenv('API_FOOTBALL_KEY','').strip():
-            raise click.ClickException('Set API_FOOTBALL_KEY first.')
+        if not watch and not get_key():
+            raise click.ClickException('Connect API-Football in Sports Intelligence → Settings.')
         previous = None
         while True:
+            if watch and not get_key():
+                time.sleep(60)
+                continue
             current = day.date() if day else datetime.now(zone).date()
             days = [current]
             if watch:

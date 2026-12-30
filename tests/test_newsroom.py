@@ -32,7 +32,7 @@ class NewsroomTests(unittest.TestCase):
     def setUp(self):
         self.client = self.app.test_client()
         with self.room.db() as db:
-            for table in ('football_follow', 'football_statistics', 'football_fixtures', 'football_ids', 'football_sync', 'football_usage',
+            for table in ('football_odds', 'sports_credentials', 'football_follow', 'football_statistics', 'football_fixtures', 'football_ids', 'football_sync', 'football_usage',
                           'sports_name_choices', 'sports_memberships', 'sports_entities', 'sports_analysis',
                           'newsroom_audit', 'newsroom_articles', 'newsroom_users', 'websub_subscriptions', 'trusted_sources'):
                 self.room.sql(db, f'DELETE FROM {table}')
@@ -62,6 +62,96 @@ class NewsroomTests(unittest.TestCase):
         self.room.ingest(self.source, [self.article])
         with self.room.db() as db:
             return dict(self.room.sql(db, 'SELECT * FROM newsroom_articles').fetchone())
+
+    @patch.dict(os.environ, API_FOOTBALL_KEY='fallback-test', FOOTBALL_LEAGUE_IDS='')
+    @patch('sports_settings.requests.get')
+    def test_private_sports_settings(self, get):
+        path = '/admin/sports/settings'
+        self.assertEqual(self.client.get(path).status_code,302)
+        self.login()
+        with tempfile.TemporaryDirectory() as directory:
+            os.environ['SPORTS_MASTER_KEY_FILE'] = os.path.join(directory,'private.key')
+            form = dict(csrf_token=self.token(),action='save',api_key='mock-credential-1234')
+            with patch.object(self.room,'current_user',return_value={'role':'editor'}):
+                self.assertEqual(self.client.get(path).status_code,403)
+                self.assertEqual(self.client.post(path,data=form).status_code,403)
+            self.assertEqual(self.client.post(path,data={'action':'save'}).status_code,400)
+            get.assert_not_called()
+            get.return_value.status_code=200
+            get.return_value.json.return_value=dict(errors=[],response={'subscription':{'active':True}})
+            page=self.client.post(path,data=form,follow_redirects=True)
+            self.assertIn('New key saved',page.text)
+            self.assertNotIn(form['api_key'],page.text)
+            self.assertIn('no-store',page.headers['Cache-Control'])
+            self.assertEqual(os.stat(os.environ['SPORTS_MASTER_KEY_FILE']).st_mode & 0o777,0o600)
+            with self.room.db() as db:
+                row=self.room.sql(db,'SELECT * FROM sports_credentials').fetchone()
+                self.assertNotIn(form['api_key'],str(dict(row)))
+            get.return_value.status_code=403
+            rejected=self.client.post(path,data=dict(form,api_key='incorrect-key'),follow_redirects=True)
+            self.assertIn('No settings were changed',rejected.text)
+            self.assertNotIn('incorrect-key',rejected.text)
+            get.return_value.status_code=200
+            self.client.post(path,data=dict(form,action='test'))
+            self.assertEqual(get.call_args.kwargs['headers']['x-apisports-key'],form['api_key'])
+            get.return_value.json.return_value=dict(response=[],results=0,errors=[])
+            result=self.app.test_cli_runner().invoke(args=['sports-fixtures'])
+            self.assertEqual(result.exit_code,0,result.exception)
+            self.assertEqual(get.call_args.kwargs['headers']['x-apisports-key'],form['api_key'])
+            self.assertEqual(self.client.post(path,data=dict(form,action='remove')).status_code,400)
+            os.unlink(os.environ['SPORTS_MASTER_KEY_FILE'])
+            self.assertIn('cannot be read',self.client.get(path).text)
+            self.client.post(path,data=dict(form,action='remove',confirm='yes'))
+            self.assertIn('Server environment',self.client.get(path).text)
+
+    @patch.dict(os.environ, API_FOOTBALL_KEY='mock-odds-key', FOOTBALL_LEAGUE_IDS='', FOOTBALL_DAILY_LIMIT='8')
+    @patch('sports_fixtures.requests.get')
+    def test_private_market_odds(self,get):
+        day=(datetime.now(self.module.EAST_AFRICA_TIME).date()+timedelta(days=1)).isoformat()
+        path='/admin/sports/odds?day='+day+'&fixture=91'
+        self.assertEqual(self.client.get(path).status_code,302)
+        self.login()
+        form=dict(csrf_token=self.token(),fixture='91')
+        with patch.object(self.room,'current_user',return_value={'role':'editor'}):
+            self.assertEqual(self.client.post(path,data=form).status_code,403)
+        self.assertIn('Sync fixtures first',self.client.get(path).text)
+        item = dict(fixture=dict(id=91,date=day+'T18:00:00+03:00',
+                    status=dict(short='NS',long='Not started',elapsed=None)),
+                    league=dict(id=11,name='Ligi kuu Bara',country='Tanzania'),
+                    teams=dict(home=dict(id=1,name='Test Home'),away=dict(id=2,name='Test Away')),
+                    goals=dict(home=None,away=None))
+        get.return_value.status_code=200
+        get.return_value.json.return_value=dict(response=[item],results=1,errors=[])
+        self.client.post('/admin/sports/fixtures?day='+day,data=form)
+        self.assertEqual(self.client.post(path).status_code,400)
+        self.assertIn('Sync odds',self.client.get(path).text)
+        self.assertEqual(get.call_count,1)
+        def market(name,value,odd):
+            return dict(name=name,values=[dict(value=value,odd=odd)])
+        bets=[market('Match Winner','Home','1.91'),market('Double Chance','Draw/Away','2.31'),
+              market('Goals Over/Under','Over 2.5','1.72'),market('Both Teams Score','Yes','1.52'),
+              market('Match Winner - First Half','Home','9.87')]
+        def odds_page(page):
+            record=dict(fixture=dict(id=91), update=day+'T12:00:00+00:00',
+                        bookmakers=[dict(id=page,name='Book '+str(page),bets=bets)])
+            return dict(response=[record],results=1,errors=[],paging={'current':page,'total':2})
+        get.return_value.json.side_effect=[odds_page(1),odds_page(2)]
+        page=self.client.post(path,data=form,follow_redirects=True)
+        self.assertEqual(get.call_args.args[0],'https://v3.football.api-sports.io/odds')
+        self.assertEqual(get.call_args.kwargs['params'],{'fixture':'91','page':2})
+        for value in ('1.91','2.31','1.72','1.52','Book 1','Book 2','2.5 goals','15:00'):
+            self.assertIn(value,page.text)
+        self.assertNotIn('9.87',page.text)
+        self.assertNotIn('mock-odds-key',page.text)
+        get.return_value.json.side_effect=[odds_page(1),{'errors':{'plan':'denied'}}]
+        failed=self.client.post(path,data=form)
+        self.assertIn('Provider declined',failed.text)
+        self.assertIn('Book 2',failed.text)
+        with self.room.db() as db:
+            self.room.sql(db,"UPDATE football_fixtures SET code='FT'")
+        self.assertEqual(self.client.post(path,data=form).status_code,400)
+        self.assertIn('Book 1',self.client.get(path).text)
+        self.assertEqual(get.call_count,5)
 
     @patch.dict(os.environ, API_FOOTBALL_KEY='', FOOTBALL_LEAGUE_IDS='', FOOTBALL_DAILY_LIMIT='4')
     @patch('sports_fixtures.requests.get')
