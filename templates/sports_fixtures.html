@@ -41,7 +41,7 @@
       <div class="fixture-row">
         <small>{{ match.kickoff|east_africa_time('%H:%M') }}</small>
         <a href="{{ url_for('sports.entity',kind='teams',key=match.home) }}">{{ match.home_name }}</a>
-        <strong>{% if match.home_goals != none and match.away_goals != none %}{{ match.home_goals }} – {{ match.away_goals }}{% else %}vs{% endif %}</strong>
+        <a class="fixture-stats-link" href="{{ url_for('sports.statistics',key=match.id) }}"><strong>{% if match.home_goals != none and match.away_goals != none %}{{ match.home_goals }} – {{ match.away_goals }}{% else %}vs{% endif %}</strong><br><small>Stats →</small></a>
         <a href="{{ url_for('sports.entity',kind='teams',key=match.away) }}">{{ match.away_name }}</a>
         <small class="{{ 'fixture-live' if match.category=='Live' else '' }}" title="{{ match.description }}">{{ match.code }}{% if match.category=='Live' and match.elapsed != none %} {{ match.elapsed }}′{% endif %}</small>
       </div>

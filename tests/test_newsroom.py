@@ -32,7 +32,7 @@ class NewsroomTests(unittest.TestCase):
     def setUp(self):
         self.client = self.app.test_client()
         with self.room.db() as db:
-            for table in ('football_fixtures', 'football_ids', 'football_sync', 'football_usage',
+            for table in ('football_follow', 'football_statistics', 'football_fixtures', 'football_ids', 'football_sync', 'football_usage',
                           'sports_name_choices', 'sports_memberships', 'sports_entities', 'sports_analysis',
                           'newsroom_audit', 'newsroom_articles', 'newsroom_users', 'websub_subscriptions', 'trusted_sources'):
                 self.room.sql(db, f'DELETE FROM {table}')
@@ -114,6 +114,62 @@ class NewsroomTests(unittest.TestCase):
             self.assertEqual(self.room.sql(db,'SELECT COUNT(*) AS n FROM sports_entities').fetchone()['n'],3)
             self.assertEqual(self.room.sql(db,'SELECT COUNT(*) AS n FROM football_fixtures').fetchone()['n'],1)
         self.assertNotIn('/admin/sports/fixtures', self.client.get('/').text)
+
+    @patch.dict(os.environ, API_FOOTBALL_KEY='test-only', FOOTBALL_DAILY_LIMIT='15', FOOTBALL_LEAGUE_IDS='')
+    @patch('sports_fixtures.requests.get')
+    def test_match_statistics(self, get):
+        board = '/admin/sports/fixtures'
+        stats = board + '/91/statistics'
+        self.assertEqual(self.client.get(stats).status_code,302)
+        self.login()
+        with patch.object(self.room,'current_user',return_value={'role':'editor'}):
+            self.assertEqual(self.client.get(stats).status_code,403)
+        self.assertEqual(self.client.get(stats).status_code,404)
+        form = dict(csrf_token=self.token())
+        today = datetime.now(self.module.EAST_AFRICA_TIME).date().isoformat()
+        item = dict(fixture=dict(id=91,date=today+'T12:00:00+03:00',
+                    status=dict(short='NS',long='Not started',elapsed=None)),
+                    league=dict(id=11,name='Ligi kuu Bara',country='Tanzania'),
+                    teams=dict(home=dict(id=1,name='Test Home'),away=dict(id=2,name='Test Away')),
+                    goals=dict(home=None,away=None))
+        fixture_data = dict(response=[item],results=1,errors=[])
+        stats_data = dict(response=[
+            dict(team=dict(id=2),statistics=[dict(type='Ball Possession',value='40%'),
+                                           dict(type='Red Cards',value=None)]),
+            dict(team=dict(id=1),statistics=[dict(type='Red Cards',value=0),
+                                           dict(type='expected_goals',value='1.23'),
+                                           dict(type='Ball Possession',value='60%')])],results=2,errors=[])
+        get.return_value.status_code=200
+        get.return_value.json.return_value=fixture_data
+        self.assertIn(stats,self.client.post(board,data=form,follow_redirects=True).text)
+        self.assertEqual(self.client.post(stats,data={'action':'sync'}).status_code,400)
+        self.assertEqual(self.client.post(stats,data=dict(form,action='sync')).status_code,400)
+        self.assertIn('Stop following',self.client.post(stats,data=dict(form,action='follow'),follow_redirects=True).text)
+        self.assertEqual(get.call_count,1)
+        item['fixture']['status']=dict(short='2H',long='Second half',elapsed=72)
+        self.client.post(board,data=form)
+        get.return_value.json.return_value=stats_data
+        page=self.client.post(stats,data=dict(form,action='sync'),follow_redirects=True)
+        self.assertTrue(get.call_args.args[0].endswith('/fixtures/statistics'))
+        self.assertEqual(get.call_args.kwargs['params'],{'fixture':'91'})
+        table=BeautifulSoup(page.text,'html.parser').select('tbody tr')
+        pairs={row.th.get_text(strip=True):[v.text for v in row.select('td')] for row in table}
+        self.assertEqual(pairs['Possession'],['60%','40%'])
+        self.assertEqual(pairs['Red cards'],['0','—'])
+        self.assertEqual(pairs['Expected goals (xG)'],['1.23','—'])
+        get.return_value.json.return_value=dict(response=[],results=0,errors=[])
+        page=self.client.post(stats,data=dict(form,action='sync'))
+        self.assertIn('unavailable',page.text)
+        self.assertIn('1.23',page.text)
+        item['fixture']['status']=dict(short='FT',long='Full time',elapsed=90)
+        get.return_value.json.side_effect=[fixture_data,stats_data,dict(response=[],results=0),dict(response=[],results=0)]
+        with patch('sports_fixtures.time.sleep',side_effect=KeyboardInterrupt):
+            result=self.app.test_cli_runner().invoke(args=['sports-fixtures','--watch'])
+        self.assertIn('1 fixtures',result.output)
+        page=self.client.get(stats)
+        self.assertIn('(FT)',page.text)
+        self.assertNotIn('Stop following',page.text)
+        self.assertNotIn('test-only',page.text)
 
     def test_sports_directory(self):
         root = '/admin/sports'

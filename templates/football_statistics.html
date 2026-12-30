@@ -1,0 +1,44 @@
+{% extends 'admin_base.html' %}
+{% block title %}Match statistics{% endblock %}
+{% block content %}
+<main class="admin-dashboard sports-admin match-stats">
+  <header class="dashboard-heading">
+    <h1>Match statistics</h1>
+    <a href="{{ url_for('sports.fixtures',day=match.day) }}">Back to fixtures →</a>
+  </header>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if not configured %}<p>Set API_FOOTBALL_KEY on the server to enable statistics.</p>{% endif %}
+  <section class="dashboard-panel" id="match-panel">
+    <header><h2>{{ match.league }}</h2><small>{{ match.kickoff|east_africa_time }} EAT</small></header>
+    <div class="match-heading">
+      <strong>{{ match.home_name }}</strong>
+      <strong>{% if match.home_goals != none and match.away_goals != none %}{{ match.home_goals }} – {{ match.away_goals }}{% else %}vs{% endif %}</strong>
+      <strong>{{ match.away_name }}</strong>
+    </div>
+    <p style="text-align:center">{{ match.description }}{% if match.elapsed != none %} · {{ match.elapsed }}′{% endif %}</p>
+    <small>Score as of {{ match.updated|east_africa_time }} EAT{% if match.stats_time %} · Statistics as of {{ match.stats_time|east_africa_time }} EAT ({{ match.stage }}){% endif %}</small>
+    <form class="sports-link" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if eligible %}<button name="action" value="sync" class="dashboard-primary" {% if not configured or used>=limit %}disabled{% endif %}>Sync statistics</button>{% endif %}
+      {% if match.following %}<button name="action" value="stop" class="btn btn-light">Stop following</button>
+      {% elif can_follow %}<button name="action" value="follow" class="btn btn-light" {% if not configured %}disabled{% endif %}>Follow match</button>{% endif %}
+    </form>
+    <p><small>API-Football · {{ used }} / {{ limit }} daily requests used (UTC). Each statistics sync uses one request. The fixtures worker checks followed matches during play and at full time.</small></p>
+    {% if match.stats_time %}
+      <table class="stats-comparison">
+        <thead><tr><th>{{ match.home_name }}</th><th>Match totals</th><th>{{ match.away_name }}</th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+          <tr><td>{{ row.home }}</td><th scope="row">{{ row.label }}
+          {% if row.share != none %}<span class="stats-meter" aria-hidden="true"><i style="width:{{ row.share }}%"></i></span>{% endif %}
+          </th><td>{{ row.away }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <small>— means unavailable. Bars compare the two reported values.</small>
+    {% elif eligible %}<p>No statistics saved yet. Availability depends on the competition and match.</p>
+    {% else %}<p>Statistics can be synced during play or after the match finishes.</p>{% endif %}
+  </section>
+</main>
+{% if configured and (can_follow or match.following) %}<script defer src="{{ url_for('static',filename='humdash/match-stats.js') }}"></script>{% endif %}
+{% endblock %}

@@ -494,3 +494,19 @@ evaluation, not minute-by-minute scoring.
   uses a unique local name or alias within the same sport and region. A domestic league's
   country is a provisional team region. Review international entries marked Unverified.
   Membership records reflect participation, not a season-specific squad list.
+
+### Match statistics (admin only)
+
+Use the same direct API-Football key (Account → My Access at
+https://dashboard.api-football.com/) in the environment of both Gunicorn and
+the football worker. No additional statistics key is needed.
+
+Open Fixtures & live scores → Stats. Sync statistics calls /fixtures/statistics
+once for a live or completed match. Follow match opts a fixture into automatic
+refresh by the existing sports-fixtures --watch worker. It costs an extra request
+per followed match per live cycle, plus one final attempt after completion.
+Following is shared by admins. Stop following turns off automatic updates.
+The score and statistics have independent timestamps. If coverage is missing
+or a request fails, previous figures stay visible with their original timestamp.
+The one-minute browser refresh reads only the database. Restart both processes
+after deploying. With a small daily quota, start with one manual sync.

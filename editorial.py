@@ -221,7 +221,7 @@ class Newsroom:
             session.clear()
             g.newsroom_user = None
             return redirect(url_for('admin_login'))
-        if not (request.endpoint == 'sports.fixtures' and request.headers.get('X-Fixture-Poll') == '1'):
+        if not (request.endpoint in ('sports.fixtures', 'sports.statistics') and request.headers.get('X-Fixture-Poll') == '1'):
             session['admin_last_seen'] = time.time()
         admin_only = request.endpoint not in {
             'admin_dashboard', 'newsroom.inbox', 'newsroom.story', 'newsroom.add_story',
