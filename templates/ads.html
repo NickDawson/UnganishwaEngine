@@ -13,9 +13,26 @@
     <div><dt>Clicks</dt><dd>{{ '{:,}'.format(campaigns|sum(attribute='clicks')) }}</dd></div>
     <div><dt>Received (TZS)</dt><dd>{{ '{:,}'.format(campaigns|selectattr('paid')|sum(attribute='amount')) }}</dd></div>
   </dl>
+  <details class="dashboard-panel" style="margin-bottom:1rem" {% if request.args.get('saved') == 'rotation' %}open{% endif %}>
+    <summary style="cursor:pointer;font-weight:650">Slider settings · {{ ('Every %s seconds'|format(rotation.seconds)) if rotation.autoplay else 'Manual' }}</summary>
+    <form action="{{ url_for('ads.rotation') }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin:1rem 0">
+        <label>Interval (seconds)
+          <input type="number" required min="3" max="300" name="seconds" value="{{ rotation.seconds }}" style="width:5rem">
+        </label>
+        {% for field,label in [('autoplay','Auto rotation'),('dots','Show navigation dots'),('hover','Pause on hover'),('random_first','Random first advertisement')] %}
+        <label><input type="checkbox" name="{{ field }}" {% if rotation[field] %}checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </div>
+      <small>Applies to all editions on the next page load. A single ad stays still.</small><br>
+      <button class="dashboard-primary">Save settings</button>
+      {% if request.args.get('saved') == 'rotation' %}<span role="status">Slider settings saved.</span>{% endif %}
+    </form>
+  </details>
   <section class="dashboard-panel">
     <header><h2>Below headlines</h2><small>All campaigns · EAT</small></header>
-    <p>One eligible banner is chosen at random for each page load. Impressions count when at least half the banner enters the viewport.</p>
+    <p>Each slide counts one impression when at least half its banner is visible in an active tab.</p>
     {% if campaigns %}
     <div style="overflow:auto">
       <table class="table" style="white-space:nowrap;width:100%">

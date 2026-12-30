@@ -38,6 +38,11 @@ def register_ads(app, get_db, execute, countries, zone, public_page):
             ends TEXT NOT NULL, amount BIGINT NOT NULL, paid INTEGER NOT NULL,
             paused INTEGER NOT NULL, desktop BYTEA NOT NULL, mobile BYTEA,
             impressions BIGINT NOT NULL DEFAULT 0, clicks BIGINT NOT NULL DEFAULT 0)""")
+        sql("""CREATE TABLE IF NOT EXISTS ad_rotation (
+            id INTEGER PRIMARY KEY, seconds INTEGER NOT NULL, autoplay INTEGER NOT NULL,
+            dots INTEGER NOT NULL, hover INTEGER NOT NULL, random_first INTEGER NOT NULL)""")
+        sql("""INSERT INTO ad_rotation (id, seconds, autoplay, dots, hover, random_first)
+               VALUES (1,10,1,1,1,1) ON CONFLICT(id) DO NOTHING""")
         register_requests(ads, get_db, sql, countries, zone, public_page)
         get_db().commit()
 
@@ -46,11 +51,34 @@ def register_ads(app, get_db, execute, countries, zone, public_page):
 
     active = 'paused=0 AND starts<=? AND ends>=?'
 
-    def choose(country):
+    def settings():
+        return dict(sql('SELECT * FROM ad_rotation WHERE id=1').fetchone())
+
+    @ads.post('/admin/ads/rotation')
+    def rotation():
+        seconds = request.form.get('seconds', type=int)
+        if seconds is None or not 3 <= seconds <= 300:
+            abort(400, 'Choose a rotation interval from 3 to 300 seconds.')
+        flags = tuple(int(field in request.form) for field in ('autoplay', 'dots', 'hover', 'random_first'))
+        sql("""UPDATE ad_rotation SET seconds=?, autoplay=?, dots=?, hover=?, random_first=?
+               WHERE id=1""", (seconds, *flags))
+        get_db().commit()
+        return redirect(url_for('ads.dashboard', saved='rotation'))
+
+    def headline_ads(country):
+        options = settings()
         day = today()
-        return sql(f"""SELECT id,name, mobile IS NOT NULL AS has_mobile FROM ad_campaigns
-            WHERE {active} AND country IN ('all', ?) ORDER BY RANDOM() LIMIT 1""",
-                   (day, day, country)).fetchone()
+        rows = sql(f"""SELECT id,name,ends,mobile IS NOT NULL AS has_mobile FROM ad_campaigns
+            WHERE {active} AND country IN ('all', ?) ORDER BY starts, id""",
+                   (day, day, country)).fetchall()
+        slides = []
+        for row in rows:
+            midnight = datetime.fromisoformat(row['ends']).replace(tzinfo=zone)
+            slides.append(dict(row, expires=int(midnight.timestamp() + 86400) * 1000))
+        if options['random_first'] and slides:
+            start = secrets.randbelow(len(slides))
+            slides = slides[start:] + slides[:start]
+        return slides, options
 
     @ads.get('/admin/ads')
     def dashboard():
@@ -62,7 +90,7 @@ def register_ads(app, get_db, execute, countries, zone, public_page):
             status = ('Expired' if row['ends'] < day else 'Paused' if row['paused']
                       else 'Scheduled' if row['starts'] > day else 'Active')
             campaigns.append(dict(row, status=status))
-        return render_template('ads.html', campaigns=campaigns, countries=countries)
+        return render_template('ads.html', campaigns=campaigns, countries=countries, rotation=settings())
 
     @ads.route('/admin/ads/new', methods=['GET', 'POST'])
     @ads.route('/admin/ads/<key>/edit', methods=['GET', 'POST'])
@@ -174,4 +202,4 @@ def register_ads(app, get_db, execute, countries, zone, public_page):
         return response
 
     app.register_blueprint(ads)
-    return choose
+    return headline_ads

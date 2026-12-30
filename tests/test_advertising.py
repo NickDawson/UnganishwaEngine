@@ -37,8 +37,8 @@ class CampaignTests(TestCase):
                                   mobile=(BytesIO(image.getvalue()), 'm.png')), follow_redirects=True)
         self.assertIn(b'45,000', result.data)
         with self.portal.app.app_context():
-            key = self.portal.choose_campaign('tanzania')['id']
-            self.assertIsNone(self.portal.choose_campaign('kenya'))
+            key = self.portal.headline_ads('tanzania')[0][0]['id']
+            self.assertFalse(self.portal.headline_ads('kenya')[0])
         base = '/campaign/' + key
         edit = '/admin/ads/' + key
         self.assertEqual(self.client.get(edit + '/edit').status_code, 200)
@@ -61,7 +61,7 @@ class CampaignTests(TestCase):
             response = self.client.post(edit + '/edit', data=dict(self.form, starts=start, ends=end), follow_redirects=True)
             self.assertIn(status, response.data)
             with self.portal.app.app_context():
-                self.assertIsNone(self.portal.choose_campaign('tanzania'))
+                self.assertFalse(self.portal.headline_ads('tanzania')[0])
 
     def test_invalid_input(self):
         for changes in (dict(destination='javascript:alert(1)'), dict(ends='2019-01-01'),
@@ -114,3 +114,35 @@ class CampaignTests(TestCase):
         self.assertIn(b'Converted', self.client.get('/admin/ad-requests').data)
         self.assertTrue(self.client.get(path).location.endswith('/edit'))
         self.assertNotIn(b'432198', visitor.get('/advertise').data)
+
+    def test_slider(self):
+        from bs4 import BeautifulSoup
+        path = '/admin/ads/rotation'
+        token = self.form['csrf_token']
+        self.assertEqual(self.client.post(path, data={'seconds': 5}).status_code, 400)
+        self.assertEqual(self.client.post(path, data=dict(seconds=0, csrf_token=token)).status_code, 400)
+        for n in range(4):
+            image = BytesIO()
+            Image.new('RGB', (320, 100), (n * 60, 80, 120)).save(image, 'PNG')
+            self.client.post('/admin/ads/new', data=dict(self.form, name=f'Banner {n}',
+                             desktop=(BytesIO(image.getvalue()), 'ad.png')))
+        with self.portal.app.app_context():
+            slides, options = self.portal.headline_ads('tanzania')
+            self.assertEqual(len({s['id'] for s in slides}), 4)
+            self.assertEqual(options['seconds'], 10)
+            self.assertTrue(all(options[k] for k in ('dots','autoplay','hover','random_first')))
+            self.assertFalse(self.portal.headline_ads('kenya')[0])
+        response = self.client.post(path, data=dict(seconds=15, csrf_token=token, dots='on'), follow_redirects=True)
+        self.assertIn(b'Slider settings saved', response.data)
+        with self.portal.app.app_context():
+            slides, options = self.portal.headline_ads('tanzania')
+            self.assertEqual(options['seconds'], 15)
+            self.assertEqual(options['dots'], 1)
+            self.assertFalse(any(options[k] for k in ('autoplay','hover','random_first')))
+            self.assertEqual(slides, self.portal.headline_ads('tanzania')[0])
+        stories = [dict(title='Story', source='Sample', published='', summary='', link='https://example.org/')] * 4
+        with patch.object(self.portal.newsroom, 'public_article_page', return_value=(stories,4,1,1,None)):
+            soup = BeautifulSoup(self.client.get('/').data, 'html.parser')
+            self.assertEqual(len(soup.select('.ad-slide')), 4)
+            self.assertEqual(len(soup.select('.ad-slide:not([hidden])')), 1)
+            self.assertEqual(len(soup.select('[data-slider]')), 1)

@@ -1,0 +1,21 @@
+<div class="edition-ad" aria-label="Advertisement" role="region" {% if slides %}data-slider="{{ rotation|tojson|forceescape }}"{% endif %}>
+  <span>Advertisement</span>
+  {% for ad in slides %}
+  <a class="ad-slide" data-expires="{{ ad.expires }}" {% if not loop.first %}hidden{% endif %}
+     href="{{ url_for('ads.click', key=ad.id) }}" target="_blank" rel="sponsored noopener noreferrer">
+    <picture>
+      {% if ad.has_mobile %}<source media="(max-width: 640px)" srcset="{{ url_for('ads.image', key=ad.id, size='mobile') }}">{% endif %}
+      <img alt="{{ ad.name }}" loading="{{ 'eager' if loop.first else 'lazy' }}"
+           src="{{ url_for('ads.image', key=ad.id, size='desktop') }}" data-campaign-view="{{ url_for('ads.view', key=ad.id) }}">
+    </picture>
+  </a>
+  {% endfor %}
+  <div class="ad-controls" hidden></div>
+  <div class="ad-fallback" {% if slides %}hidden{% endif %}>
+    <a class="house-banner" href="{{ url_for('ads.advertise') }}">
+      <div><strong>Grow your business with Unganishwa</strong>Reach readers across East Africa.</div>
+      <b>Advertise with us →</b>
+    </a>
+  </div>
+</div>
+{% if slides %}<script defer src="{{ url_for('static', filename='editorial/campaign.js', v='slider-1') }}"></script>{% endif %}

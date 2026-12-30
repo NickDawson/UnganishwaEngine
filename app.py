@@ -766,7 +766,7 @@ def render_edition(country, topic, language='Original', subcategory_slug=None):
                      {'@type': 'ListItem', 'position': position, 'name': article['title'], 'url': article['link']}
                      for position, article in enumerate(articles, start=(page - 1) * page_size + 1)
                      if article.get('link') and article['link'] != '#']}
-    html = render_template('index.html', articles=articles, choose_campaign=choose_campaign, country=country,
+    html = render_template('index.html', articles=articles, headline_ads=headline_ads, country=country,
                            total=total, page=page, pages=pages, pagination=pagination, query=query,
                            language_urls=language_urls,
                            values=values, errors=errors, received=received,
@@ -1080,7 +1080,7 @@ websub = WebSub(app, newsroom, PUBLIC_SITE_URL)
 studio = Studio(app, newsroom, PUBLIC_SITE_URL)
 
 
-choose_campaign = register_ads(app, get_db, execute_sql, COUNTRIES, EAST_AFRICA_TIME,
+headline_ads = register_ads(app, get_db, execute_sql, COUNTRIES, EAST_AFRICA_TIME,
                                render_public_page)
 register_api(app, COUNTRIES, TOPICS, load_articles, deduplicate_articles,
              API_CORS_ORIGIN, get_db, execute_sql, DATABASE,

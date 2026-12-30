@@ -87,28 +87,8 @@
         </div>
         {% endif %}
       </div>
-      {% set campaign = choose_campaign(country) %}
-      {% if campaign %}
-      <div class="edition-ad" aria-label="Advertisement">
-        <span>Advertisement</span>
-        <a href="{{ url_for('ads.click', key=campaign.id) }}" target="_blank" rel="sponsored noopener noreferrer">
-          <picture>
-            {% if campaign.has_mobile %}<source media="(max-width: 640px)" srcset="{{ url_for('ads.image', key=campaign.id, size='mobile') }}">{% endif %}
-            <img style="display:block;max-width:100%;max-height:300px;margin:8px auto" alt="{{ campaign.name }}"
-                 src="{{ url_for('ads.image', key=campaign.id, size='desktop') }}" data-campaign-view="{{ url_for('ads.view', key=campaign.id) }}">
-          </picture>
-        </a>
-      </div>
-      <script defer src="{{ url_for('static', filename='editorial/campaign.js') }}"></script>
-      {% else %}
-      <div class="edition-ad">
-        <span>Advertisement</span>
-        <a class="house-banner" href="{{ url_for('ads.advertise') }}">
-          <div><strong>Grow your business with Unganishwa</strong>Reach readers across East Africa.</div>
-          <b>Advertise with us →</b>
-        </a>
-      </div>
-      {% endif %}
+      {% set slides, rotation = headline_ads(country) %}
+      {% include '_headline_ads.html' %}
       {% endif %}
       {% set remaining = articles[3:] if featured else articles %}
       <section id="latest" class="edition-latest">
