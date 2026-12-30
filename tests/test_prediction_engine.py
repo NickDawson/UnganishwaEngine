@@ -62,3 +62,15 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(options['1x2'][0][0],'A')
         for code, pairs in options.items():
             self.assertAlmostEqual(sum(value for _,value in pairs),2 if code=='double' else 1)
+
+class ImageMarketTests(unittest.TestCase):
+    def test_app_options(self):
+        from prediction_image import market_rows
+        for i, winner, double in [(0,'A (1)','A or Draw (1X)'),(1,'Draw (X)','Either team wins (12)'),(2,'B (2)','B or Draw (X2)')]:
+            values = [.1,.1,.1]
+            values[i] = .8
+            probs = {'1x2':values,'double':values,'totals':[.3,.7],'btts':[.4,.6]}
+            pick = dict(home_name='A',away_name='B',model=dict(probabilities=probs),
+                        label='0–1',probability=.12)
+            self.assertEqual([row[1] for row in market_rows(pick)],
+                             [winner,double,'Under 2.5 (0–2 goals)','No','0:1'])

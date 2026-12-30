@@ -18,9 +18,27 @@ def font(size, bold):
     return ImageFont.truetype(str(Path(reportlab.__file__).parent / 'fonts' / name), size)
 
 
+def market_rows(pick):
+    home, away = pick['home_name'], pick['away_name']
+    options = match_options(pick)
+    winner, win = options['1x2'][0]
+    result = {home: f'{home} (1)', away: f'{away} (2)', 'Draw': 'Draw (X)'}
+    dc, chance = options['double'][0]
+    double = {'1X': f'{home} or Draw (1X)', 'X2': f'{away} or Draw (X2)',
+              '12': 'Either team wins (12)'}
+    goals, total = options['totals'][0]
+    goals += ' (3+ goals)' if goals.startswith('Over') else ' (0–2 goals)'
+    both, btts = options['btts'][0]
+    return [('Full Time Result (1X2)', result[winner], win),
+            ('Double Chance', double[dc], chance),
+            ('Total Goals', goals, total),
+            ('Both Teams to Score', both, btts),
+            ('Correct Score', pick['label'].replace('–', ':'), pick['probability'])]
+
+
 def render_slip(record, picks, zone):
     # Bound memory for long fixture lists while preserving the full list.
-    height = 288 + 288 * len(picks)
+    height = 410 + sum(522 if p['code']=='score' else 288 for p in picks)
     scale = min(1, (22_000_000 / (1080 * height)) ** .5)
     def px(value):
         return round(value * scale)
@@ -31,6 +49,9 @@ def render_slip(record, picks, zone):
     def text(x, y, value, size, color=INK, bold=False, width=980, anchor='lm'):
         face = font(max(1, px(size)), bold)
         value = ' '.join(str(value).split())[:160]
+        while size > 22 and face.getlength(value) > px(width):
+            size -= 1
+            face = font(max(1, px(size)), bold)
         if face.getlength(value) > px(width):
             while value and face.getlength(value + '…') > px(width):
                 value = value[:-1]
@@ -43,9 +64,12 @@ def render_slip(record, picks, zone):
     text(46, 124, 'Score Prediction', 56, 'white', True)
     text(1030, 126, datetime.fromisoformat(record['day']).strftime('%d %b %Y'), 33,
          'white', anchor='rm')
-    for i, pick in enumerate(picks):
-        y = 216 + i * 288
-        draw.rounded_rectangle(tuple(map(px, (28,y,1052,y+268))), px(22), fill='white')
+    text(48,230,'1 = Home team     ·     X = Draw     ·     2 = Away team',29,INK,True)
+    text(48,273,'Read each market separately. The options can differ from the exact score.',24,MUTED)
+    y = 312
+    for pick in picks:
+        step = 522 if pick['code']=='score' else 288
+        draw.rounded_rectangle(tuple(map(px, (28,y,1052,y+step-20))), px(22), fill='white')
         kickoff = datetime.fromisoformat(pick['kickoff']).astimezone(zone)
         text(56,y+36,f"{kickoff:%H:%M} EAT   ·   {pick['league']}",25,MUTED,width=675)
         status = pick.get('status','Pending')
@@ -60,17 +84,22 @@ def render_slip(record, picks, zone):
         score = pick['code']=='score'
         text(540,y+100,pick['label'] if score else 'vs',55,GREEN,True,200,'mm')
         if score:
-            options = match_options(pick)
-            winner, chance = options['1x2'][0]
-            text(56,y+169,f'1X2   {winner}  {chance:.0%}',28,GREEN,True,650)
-            text(1020,y+169,f"Exact score  {pick['probability']:.1%}",24,MUTED,anchor='rm')
-            for x,code,prefix in [(56,'totals',''),(395,'btts','BTTS '),(710,'double','DC ')]:
-                label, prob = options[code][0]
-                text(x,y+228,f'{prefix}{label}  {prob:.0%}',26,INK,True,305)
+            draw.rectangle(tuple(map(px,(48,y+151,1032,y+204))), fill='#e5f3ed')
+            for x,title,anchor in [(64,'MARKET','lm'),(449,'OPTION IN APP','lm'),(1014,'CHANCE','rm')]:
+                text(x,y+177,title,23,GREEN,True,anchor=anchor)
+            for n,(title,option,chance) in enumerate(market_rows(pick)):
+                line = y+234+n*58
+                if n:
+                    draw.line(tuple(map(px,(58,line-29,1022,line-29))),fill='#dce7e2',width=max(1,px(2)))
+                text(64,line,title,30,INK,False,365)
+                text(449,line,option,30,GREEN,True,430)
+                percent = f'{chance:.1%}' if n==4 else f'{chance:.0%}'
+                text(1014,line,percent,30,INK,True,128,'rm')
         else:
             text(56,y+169,f"{pick['market']}   ·   {pick['label']}   {pick['probability']:.1%}",30,GREEN,True)
             text(56,y+223,f"Odds   {pick.get('odd') or '—'}     {pick.get('book') or ''}",25,MUTED)
-    text(48,height-43,'Full-time estimates only. Results are not guaranteed.',24,MUTED)
+        y += step
+    text(48,height-54,'Full-time estimates only. Results are not guaranteed.',24,MUTED)
     buf = BytesIO()
     image.save(buf, format='PNG')
     buf.seek(0)
