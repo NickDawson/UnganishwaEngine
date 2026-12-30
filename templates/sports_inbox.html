@@ -1,0 +1,46 @@
+{% extends 'admin_base.html' %}
+{% block title %}Sports news inbox{% endblock %}
+{% block content %}
+<main class="admin-dashboard sports-admin">
+  <header class="dashboard-heading">
+    <h1>Sports news inbox</h1>
+    <a href="{{ url_for('sports.overview') }}">Sports overview →</a>
+  </header>
+  <form class="dashboard-panel sports-filters" method="get">
+    <label>Country<select class="form-select" name="country"><option value="">All editions</option>
+      {% for key, info in countries.items() %}<option value="{{ key }}" {% if filters.country==key %}selected{% endif %}>{{ info.name }}</option>{% endfor %}
+    </select></label>
+    <label>Source<select class="form-select" name="source"><option value="">All sources</option>
+      {% for row in sources %}<option value="{{ row.source }}" {% if filters.source==row.source %}selected{% endif %}>{{ row.source }}</option>{% endfor %}
+    </select></label>
+    <label>Received (EAT)<input class="form-control" type="date" name="day" value="{{ filters.day }}"></label>
+    <label>Sport type<select class="form-select" name="sport"><option value="">All sports</option>
+      {% for item in sports %}<option value="{{ item.slug }}" {% if filters.sport==item.slug %}selected{% endif %}>{{ item.en }}</option>{% endfor %}
+      <option value="_other" {% if filters.sport=='_other' %}selected{% endif %}>All tagged except football</option>
+      <option value="_untagged" {% if filters.sport=='_untagged' %}selected{% endif %}>Unclassified</option>
+    </select></label>
+    <label>Search<input type="search" class="form-control" maxlength="200" name="q" value="{{ filters.q }}" placeholder="Team or keyword"></label>
+    <div><button class="dashboard-primary">Apply</button> <a href="{{ url_for('sports.inbox') }}">Reset</a></div>
+  </form>
+  <section class="dashboard-panel">
+    <header><h2>{{ '{:,}'.format(total) }} {{ 'story' if total==1 else 'stories' }}</h2><small>Newest first · EAT</small></header>
+    <ul class="dashboard-items">
+      {% for row in rows %}
+      <li>
+        <div><a href="{{ url_for('newsroom.story',article_id=row.id) }}">{{ row.title }}</a><br>
+          <small>{{ row.source }} · {{ countries[row.country].name if row.country in countries else row.country }} · {{ row.created_at|east_africa_time }}</small>
+        </div>
+        <div>{{ tags[row.id]|join(', ') or 'Unclassified' }}<br><small>{{ row.status|replace('_',' ')|capitalize }}</small></div>
+      </li>
+      {% else %}<li>No matching sports stories. Try another date or clear the filters.</li>{% endfor %}
+    </ul>
+    {% if pages > 1 %}
+    <nav class="dashboard-heading" aria-label="Sports inbox pages">
+      {% if page > 1 %}<a href="{{ url_for('sports.inbox',page=page-1,**filters) }}">← Previous</a>{% endif %}
+      <small>Page {{ page }} of {{ pages }}</small>
+      {% if page < pages %}<a href="{{ url_for('sports.inbox',page=page+1,**filters) }}">Next →</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

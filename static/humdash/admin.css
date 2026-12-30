@@ -248,3 +248,17 @@ body { margin: 0; background: var(--admin-workspace); color: var(--admin-text); 
 .enquiry summary strong { flex: 1 1 12rem; }
 .enquiry summary b { padding: .25rem .75rem; border-radius: 1rem; color: var(--admin-accent-ink); background: var(--admin-accent-soft); font-size: .8rem; }
 .enquiry form .dashboard-primary { margin: 0; }
+
+.sports-admin > .dashboard-panel { margin-bottom: 1rem; }
+.sports-admin dd a, .sports-bars a { color: inherit; text-decoration: none; }
+.sports-admin a:hover { text-decoration: underline; }
+.sports-admin li { overflow-wrap: anywhere; }
+.sports-bars { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: .25rem; text-align: center; }
+.sports-bars a { padding: .5rem 0; border-radius: .5rem; overflow-wrap: anywhere; }
+.sports-bars a:hover { background: var(--admin-workspace); }
+.sports-bars span { height: 9rem; display: flex; align-items: end; justify-content: center; margin-block: .5rem; border-bottom: 1px solid var(--admin-border); }
+.sports-bars i { width: min(60%, 4rem); background: var(--admin-accent); border-radius: .3rem .3rem 0 0; }
+.sports-filters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap: .75rem; align-items: end; }
+.sports-filters label { display: grid; min-width: 0; gap: .35rem; font-size: .875rem; }
+.sports-filters :is(select,input) { min-width: 0; width: 100%; }
+.sports-filters button { margin: 0; border: 0; cursor: pointer; }

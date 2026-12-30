@@ -16,6 +16,7 @@ from bs4 import BeautifulSoup
 from flask import Flask, Response, abort, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from advertising import register_ads
+from sports_admin import register_sports
 from api import register_api
 from editorial import Newsroom, plain_text
 from distribution import Studio
@@ -1076,6 +1077,7 @@ def collect_news_source(source):
 newsroom = Newsroom(app, db_connect, execute_sql, SOURCE_DATABASE, COUNTRIES, TOPICS,
                     ADMIN_USERNAME, ADMIN_PASSWORD_HASH, postgres=bool(DATABASE_URL))
 newsroom.collect_source = collect_news_source
+register_sports(app, newsroom, EAST_AFRICA_TIME)
 websub = WebSub(app, newsroom, PUBLIC_SITE_URL)
 studio = Studio(app, newsroom, PUBLIC_SITE_URL)
 

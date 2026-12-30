@@ -61,6 +61,41 @@ class NewsroomTests(unittest.TestCase):
         with self.room.db() as db:
             return dict(self.room.sql(db, 'SELECT * FROM newsroom_articles').fetchone())
 
+    def test_sports_admin(self):
+        overview, inbox = '/admin/sports', '/admin/sports/news'
+        for path in (overview, inbox):
+            self.assertEqual(self.client.get(path).status_code, 302)
+        self.login()
+        with patch.object(self.room, 'current_user', return_value={'role': 'editor'}):
+            for path in (overview, inbox):
+                self.assertEqual(self.client.get(path).status_code, 403)
+        self.assertIn('No sports stories', self.client.get(overview).text)
+        now = datetime.now(self.module.EAST_AFRICA_TIME)
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        with self.room.db() as db:
+            for i in range(23):
+                created = (midnight - timedelta(seconds=int(i > 0))).astimezone(timezone.utc).isoformat()
+                self.room.sql(db, """INSERT INTO newsroom_articles
+                    (id,title,summary,country,source,link,created_at,updated_at,published,topic)
+                    VALUES (?,?,?,?,?,?,?,?,?,?)""", (str(i), f'Story {i}', 'Derby', 'tanzania',
+                    'Sports Desk', f'https://example.org/{i}', created, created, created, 'Sports' if i < 22 else 'Business'))
+            self.room.taxonomy.replace(db, '0', ['sports/football','sports/rugby'])
+            self.room.taxonomy.replace(db, '1', ['sports/basketball'])
+        page = BeautifulSoup(self.client.get(overview).text, 'html.parser')
+        self.assertEqual([x.get_text(strip=True) for x in page.select('dd')], ['22','1','1','1'])
+        self.assertEqual(len(page.select('.sports-bars a')), 7)
+        params = dict(country='tanzania', source='Sports Desk', day=now.date().isoformat(),
+                      sport='football', q='derby')
+        result = self.client.get(inbox, query_string=params)
+        self.assertIn('1 story', result.text)
+        self.assertIn('Football, Rugby', result.text)
+        self.assertIn('20 stories', self.client.get(inbox + '?sport=_untagged').text)
+        self.assertIn('Basketball', self.client.get(inbox + '?sport=_other').text)
+        self.assertIn('Page 2 of 2', self.client.get(inbox + '?page=2').text)
+        self.assertIn('No matching', self.client.get(inbox + '?country=kenya').text)
+        self.assertEqual(self.client.get(inbox + '?day=bad').status_code, 400)
+        self.assertNotIn('/admin/sports', self.client.get('/').text)
+
     def test_mwanaspoti_wrapped_card_reaches_sports(self):
         html = """<a href='/ms/soka/kinda-amteka-manqoba-5611046'
             aria-label='Kinda amteka akili Manqoba'>

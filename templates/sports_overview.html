@@ -1,0 +1,41 @@
+{% extends 'admin_base.html' %}
+{% block title %}Sports overview{% endblock %}
+{% block content %}
+<main class="admin-dashboard sports-admin">
+  <header class="dashboard-heading">
+    <h1>Sports overview</h1>
+    <a class="dashboard-primary" href="{{ url_for('sports.inbox') }}">Sports news inbox →</a>
+  </header>
+  <dl class="dashboard-metrics">
+    {% for label, value, args in [('Total sports news',totals.total,{}), ('Received today',trend[-1][1],{'day':trend[-1][0].isoformat()}), ('Football',totals.football,{'sport':'football'}), ('Other sports',totals.total-totals.football-totals.untagged,{'sport':'_other'})] %}
+    <div><dt>{{ label }}</dt><dd><a href="{{ url_for('sports.inbox', **args) }}">{{ '{:,}'.format(value) }}</a></dd></div>
+    {% endfor %}
+  </dl>
+  <section class="dashboard-panel">
+    <header><h2>Stories received</h2><small>Last 7 days · EAT</small></header>
+    <div class="sports-bars">
+      {% for day, n in trend %}
+      <a href="{{ url_for('sports.inbox',day=day.isoformat()) }}">
+        <strong>{{ '{:,}'.format(n) }}</strong>
+        <span><i style="height:{{ 100*n/peak }}%"></i></span>
+        <small>{{ day.strftime('%d %b') }}</small>
+      </a>
+      {% endfor %}
+    </div>
+    <p>Includes all newsroom statuses. Stories tagged Football count there first.
+      <a href="{{ url_for('sports.inbox',sport='_untagged') }}">Unclassified ({{ totals.untagged }})</a> have no sport type yet.</p>
+  </section>
+  <div class="dashboard-columns">
+    {% for title, entries, key in [('Country editions',editions,'country'),('Top 10 sources',sources,'source')] %}
+    <section class="dashboard-panel">
+      <header><h2>{{ title }}</h2><small>All time</small></header>
+      <ul class="dashboard-items">
+        {% for row in entries %}
+        <li><a href="{{ url_for('sports.inbox', **{key:row[key]}) }}">{{ countries[row.country].name if key=='country' and row.country in countries else row[key] }}</a><strong>{{ '{:,}'.format(row.n) }}</strong></li>
+        {% else %}<li>No sports stories received yet.</li>{% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+</main>
+{% endblock %}
