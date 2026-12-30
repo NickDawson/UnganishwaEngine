@@ -535,3 +535,31 @@ Incomplete responses retain the previous snapshot. Rescheduled matches and chang
 participants require a fresh snapshot. Market availability depends on the provider.
 Only decimal full-time 1X2, total goals lines, both teams to score and double chance
 are displayed. No live odds or model probabilities are published.
+
+### Predictions and private PDF slips
+
+Install requirements (including ReportLab) in the web service virtual environment.
+Restart the web app to initialise the slip table. Use Sports Intelligence → Predictions.
+Load previous match dates using Fixtures & live scores or the existing sports-fixtures
+CLI. The model reads stored data only. Calculation and PDF export make no API calls.
+
+Poisson v1 uses regulation FT scores in the same competition over the preceding
+365 days. Minimums are 10 completed fixtures, 3 for each team, and positive league
+home and away scoring averages. Each team's latest 10 results, including both venues,
+supply attack and defence ratios relative to overall league scoring. Five matches of
+league-average scoring are added to each sample. The home/away league goal rate is
+multiplied by the team's scoring and opponent's conceding ratios, capped at six.
+Independent Poisson counts are normalised over 0–30 goals per side. The model has
+not been calibrated or backtested and does not yet use injuries, news or lineups.
+
+Compare with a chosen bookmaker or the one with the most complete supported outcomes
+per match. Each complete market's inverse prices are normalised to sum to one (two
+for overlapping double chance). Partial prices display without an implied probability.
+The gap is in percentage points. Totals use only 2.5 goals to avoid push ambiguity.
+
+Choose one outcome per match, then save 1–50 selections before kickoff. Reload the
+preview if a price or fixture changes. Saved slips retain their original probabilities,
+market data and selection. Select the original match day to retrieve older slips.
+Sync that date's fixtures after full time to update grading before re-exporting a PDF.
+Changed identities or kickoffs, missing records and nonstandard endings require review.
+A slip is an admin report only. It does not place a bet or publish predictions.

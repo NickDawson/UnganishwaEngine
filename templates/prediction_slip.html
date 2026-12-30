@@ -1,0 +1,29 @@
+{% extends 'admin_base.html' %}
+{% block title %}Prediction slip{% endblock %}
+{% block content %}
+<main class="admin-dashboard sports-admin">
+  <header class="dashboard-heading"><h1>Prediction slip · {{ record.day }}</h1>
+    <a href="{{ url_for('sports.predictions',day=record.day) }}">All predictions</a>
+    <a class="dashboard-primary" href="{{ url_for('sports.slip',key=record.id,format='pdf') }}">Download PDF</a>
+  </header>
+  <section class="dashboard-panel">
+    <header><h2>{{ picks|length }} {{ 'selection' if picks|length==1 else 'selections' }}</h2><small>{{ record.model }} · {{ record.author }} · Saved {{ record.created|east_africa_time }} EAT</small></header>
+    <div class="prediction-scroll">
+      <table class="prediction-prices">
+        <thead><tr><th>Match</th><th>Pick</th><th>Model</th><th>Bookmaker</th><th>Odds</th><th>Market</th><th>Gap (pp)</th><th>FT</th><th>Result</th></tr></thead>
+        <tbody>
+        {% for p in picks %}
+          <tr><td>{{ p.home_name }} vs {{ p.away_name }}<br><small>{{ p.league }} · {{ p.kickoff|east_africa_time('%H:%M') }}</small></td>
+            <td>{{ p.market }} · {{ p.label }}</td><td>{{ '%.1f%%'|format(100*p.probability) }}</td>
+            <td>{{ p.book or '—' }}{% if p.book %}<br><small>{{ (p.quoted or p.odds_time)|east_africa_time }}</small>{% endif %}</td>
+            <td>{{ p.odd or '—' }}</td><td>{{ '%.1f%%'|format(p.reference*100) if p.reference!=none else '—' }}</td>
+            <td>{{ '%+.1f'|format(p.gap) if p.gap!=none else '—' }}</td><td>{{ p.score }}</td><td><strong>{{ p.status }}</strong></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p>Selections and prices are locked. <a href="{{ url_for('sports.fixtures',day=record.day) }}">Sync this date</a> to update results, then download the PDF again. Only FT is graded. Review means the fixture changed or needs verification.</p>
+  </section>
+</main>
+{% endblock %}

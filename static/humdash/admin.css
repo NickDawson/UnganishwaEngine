@@ -299,3 +299,14 @@ body { margin: 0; background: var(--admin-workspace); color: var(--admin-text); 
 .stats-meter { display:block; background:#cd8938; border-radius:.4rem; height:.4rem; overflow:hidden; margin-top:.4rem; }
 .stats-meter i { display:block; height:100%; background:var(--admin-accent); }
 .match-stats button:disabled { opacity:.55; cursor:not-allowed; }
+
+.prediction-form { display: grid; gap: 1rem; }
+.prediction-form summary { cursor: pointer; color: var(--admin-accent-ink); font-weight: 600; }
+.prediction-scroll { overflow-x: auto; margin-block: .75rem; }
+.prediction-prices { border-collapse: collapse; width: 100%; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.prediction-prices :is(th,td) { text-align: right; padding: .65rem; border-bottom: 1px solid var(--admin-border); }
+.prediction-prices :is(th,td):first-child { text-align: left; }
+.prediction-prices label { display:block; cursor:pointer; }
+.prediction-prices tr:has(input:checked) { background: var(--admin-accent-soft); }
+.slip-actions { position:sticky; bottom:0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem; }
+.slip-actions .dashboard-primary { margin:0; }

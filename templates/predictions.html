@@ -1,0 +1,87 @@
+{% extends 'admin_base.html' %}
+{% block title %}Predictions{% endblock %}
+{% block content %}
+<main class="admin-dashboard sports-admin">
+  <header class="dashboard-heading">
+    <h1>Predictions</h1>
+    <a href="{{ url_for('sports.fixtures',day=day) }}">Fixtures →</a>
+    <a href="{{ url_for('sports.odds',day=day) }}">Market Odds →</a>
+  </header>
+  <section class="dashboard-panel">
+    <header><h2>Pre-match probabilities</h2><small>{{ model }} · EAT</small></header>
+    <form method="get" class="sports-link">
+      <label>Match date<input type="date" required name="day" value="{{ day }}" class="form-control"></label>
+      <label>Bookmaker<select name="book" class="form-select">
+        <option value="">Most complete per fixture</option>
+        {% for name in books %}<option {% if name==book %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        {% if book and book not in books %}<option selected>{{ book }}</option>{% endif %}
+      </select></label>
+      <button class="dashboard-primary">Calculate</button>
+    </form>
+    <details><summary>How these numbers work</summary>
+      <p>The model uses completed scores from the past 365 days in the same competition, league home and away averages and each team’s latest ten results. Small samples are weighted toward league averages.</p>
+      <p>Market probabilities use decimal odds adjusted for the bookmaker margin. Double chance outcomes overlap and sum to 200%. Gap is model minus market in percentage points. Missing prices are shown as —.</p>
+      <p>Experimental estimates. Accuracy has not yet been measured. Only 90-minute markets are included.</p>
+    </details>
+  </section>
+  {% if saved or recent %}
+  <section class="dashboard-panel">
+    <header><h2>Saved slips</h2><small>Selected day and five recent slips from other dates</small></header>
+    <ul class="dashboard-items">
+      {% for row in saved+recent %}
+      <li><a href="{{ url_for('sports.slip',key=row.id) }}">{{ row.day }} · {{ row.created|east_africa_time }} EAT · {{ row.id[:6] }}</a>
+        <a href="{{ url_for('sports.slip',key=row.id,format='pdf') }}">Download PDF</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  <form method="post" class="prediction-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% set available = namespace(count=0) %}
+    {% for game in games %}
+    <section class="dashboard-panel">
+      <header><h2>{{ game.home_name }} vs {{ game.away_name }}</h2><small>{{ game.league }} · {{ game.kickoff|east_africa_time('%H:%M') }} EAT</small></header>
+      {% set sample = game.model.sample %}
+      <small>Completed games · League {{ sample.league }} · Home team {{ sample.home }} · Away team {{ sample.away }}</small>
+      {% if game.choices %}
+      {% set available.count = available.count+1 %}
+      <p>Projected goals · {{ '%.2f'|format(game.model.home_rate) }} – {{ '%.2f'|format(game.model.away_rate) }}</p>
+      <p>{% if game.book %}{{ game.book }} · {{ (game.quoted or game.odds_time)|east_africa_time }} EAT{% else %}No saved prices for this selection.{% endif %}
+        <a href="{{ url_for('sports.odds',day=day,fixture=game.id) }}" target="_blank" rel="noopener">View odds ↗</a>
+      </p>
+      <details {% if available.count==1 %}open{% endif %}>
+        <summary>Choose a prediction</summary>
+        <div class="prediction-scroll">
+          <table class="prediction-prices">
+            <thead><tr><th>Selection</th><th>Model</th><th>Odds</th><th>Market</th><th>Gap (pp)</th></tr></thead>
+            <tbody>
+            {% for token,p in game.choices.items() %}
+            <tr>
+              <td><label><input type="radio" name="pick-{{ game.id }}" value="{{ token }}"> {{ p.market }} · {{ p.label }}</label></td>
+              <td>{{ '%.1f%%'|format(p.probability*100) }}</td>
+              <td>{{ p.odd or '—' }}</td>
+              <td>{{ '%.1f%%'|format(p.reference*100) if p.reference!=none else '—' }}</td>
+              <td>{{ '%+.1f'|format(p.gap) if p.gap!=none else '—' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <label><input type="radio" name="pick-{{ game.id }}" value="" checked> Skip this match</label>
+      </details>
+      {% else %}
+      <p>Insufficient history. Sync previous match dates. The model needs {{ min_league }} full-time league results, {{ min_team }} per team and goals from both home and away sides across the league.</p>
+      {% endif %}
+    </section>
+    {% else %}
+    <p class="dashboard-panel">No scheduled matches before kickoff on this date. <a href="{{ url_for('sports.fixtures',day=day) }}">Check fixtures →</a></p>
+    {% endfor %}
+    {% if available.count %}
+    <div class="dashboard-panel slip-actions">
+      <span>Choose 1–50 matches. Saving locks your picks and prices.</span>
+      <button class="dashboard-primary">Save prediction slip</button>
+    </div>
+    {% endif %}
+  </form>
+</main>
+{% endblock %}

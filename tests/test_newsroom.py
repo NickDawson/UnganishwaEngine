@@ -32,7 +32,7 @@ class NewsroomTests(unittest.TestCase):
     def setUp(self):
         self.client = self.app.test_client()
         with self.room.db() as db:
-            for table in ('football_odds', 'sports_credentials', 'football_follow', 'football_statistics', 'football_fixtures', 'football_ids', 'football_sync', 'football_usage',
+            for table in ('prediction_slips', 'football_odds', 'sports_credentials', 'football_follow', 'football_statistics', 'football_fixtures', 'football_ids', 'football_sync', 'football_usage',
                           'sports_name_choices', 'sports_memberships', 'sports_entities', 'sports_analysis',
                           'newsroom_audit', 'newsroom_articles', 'newsroom_users', 'websub_subscriptions', 'trusted_sources'):
                 self.room.sql(db, f'DELETE FROM {table}')
@@ -260,6 +260,61 @@ class NewsroomTests(unittest.TestCase):
         self.assertIn('(FT)',page.text)
         self.assertNotIn('Stop following',page.text)
         self.assertNotIn('test-only',page.text)
+
+    def test_prediction_slips(self):
+        import json
+        path='/admin/sports/predictions'
+        self.assertEqual(self.client.get(path).status_code,302)
+        self.login()
+        with patch.object(self.room,'current_user',return_value={'role':'editor'}):
+            self.assertEqual(self.client.get(path).status_code,403)
+        now=datetime.now(timezone.utc)
+        stamp=(now-timedelta(hours=1)).isoformat()
+        kickoff=(now+timedelta(days=1)).isoformat()
+        day=(now.astimezone(self.module.EAST_AFRICA_TIME)+timedelta(days=1)).date().isoformat()
+        path+='?day='+day
+        with self.room.db() as db:
+            for key in ['a','b','c']:
+                self.room.sql(db,"""INSERT INTO sports_entities (id,kind,name,region,sport,name_key,
+                              region_key,sport_key,aliases,archived) VALUES (?,?,?,'Test','Football',?,
+                              'test','football','[]',0)""",(key,'teams' if key!='c' else 'competitions',key,key))
+            self.room.sql(db,'INSERT INTO football_sync VALUES (?,?)',(day,stamp))
+            self.room.sql(db,"""INSERT INTO football_fixtures VALUES ('next',?,?,'c','a','b','NS',
+                               'Not started',NULL,NULL,NULL,?)""",(day,kickoff,stamp))
+        self.assertIn('Insufficient history',self.client.get(path).text)
+        with self.room.db() as db:
+            for i in range(12):
+                dt=now-timedelta(days=i+1)
+                d=dt.astimezone(self.module.EAST_AFRICA_TIME).date().isoformat()
+                self.room.sql(db,'INSERT INTO football_sync VALUES (?,?)',(d,stamp))
+                self.room.sql(db,"""INSERT INTO football_fixtures VALUES (?,?,?,'c','a','b','FT',
+                                   'Full time',90,2,1,?)""",(str(i),d,dt.isoformat(),stamp))
+            odds=[dict(name='Book',markets={'1x2':{'':{'Home':'1.90','Draw':'3.5','Away':'4.0'}}})]
+            self.room.sql(db,"INSERT INTO football_odds VALUES ('next','a','b',?,?,?)",
+                          (kickoff,stamp,json.dumps(odds)))
+        page=self.client.get(path)
+        self.assertIn('1.90',page.text)
+        token=BeautifulSoup(page.text,'html.parser').select_one('input[name=pick-next]')['value']
+        form={'pick-next':token,'csrf_token':self.token()}
+        self.assertEqual(self.client.post(path,data={'pick-next':token}).status_code,400)
+        self.assertEqual(self.client.post(path,data={**form,'pick-next':'forged'}).status_code,409)
+        self.assertEqual(self.client.post(path,data={**form,'pick-other':token}).status_code,400)
+        saved=self.client.post(path,data=form)
+        self.assertEqual(saved.status_code,303)
+        self.assertIn('Pending',self.client.get(saved.location).text)
+        self.assertIn('Download PDF',self.client.get(path).text)
+        with self.room.db() as db:
+            self.room.sql(db,"DELETE FROM football_odds")
+            self.room.sql(db,"UPDATE football_fixtures SET code='FT',home_goals=2,away_goals=1 WHERE id='next'")
+        self.assertEqual(self.client.post(path,data=form).status_code,409)
+        summary=self.client.get(saved.location)
+        self.assertIn('Hit',summary.text)
+        self.assertIn('1.90',summary.text)
+        pdf=saved.location+'?format=pdf'
+        self.assertTrue(self.client.get(pdf).data.startswith(b'%PDF'))
+        self.assertEqual(self.app.test_client().get(pdf).status_code,302)
+        with patch.object(self.room,'current_user',return_value={'role':'editor'}):
+            self.assertEqual(self.client.get(pdf).status_code,403)
 
     def test_sports_directory(self):
         root = '/admin/sports'

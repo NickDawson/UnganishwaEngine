@@ -4,6 +4,7 @@
 <main class="admin-dashboard sports-admin">
   <header class="dashboard-heading">
     <h1>Market Odds</h1>
+    <a href="{{ url_for('sports.predictions',day=day) }}">Compare predictions →</a>
     <a href="{{ url_for('sports.fixtures',day=day) }}">Fixtures &amp; live scores →</a>
   </header>
   <section class="dashboard-panel">

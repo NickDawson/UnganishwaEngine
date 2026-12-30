@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from sports_analysis import register_analysis
 from sports_directory import register_directory
 from sports_fixtures import register_fixtures
+from sports_predictions import register_predictions
 from flask import Blueprint, abort, render_template, request
 
 BASE = " FROM newsroom_articles a WHERE a.topic='Sports'"
@@ -93,4 +94,5 @@ def register_sports(app, room, zone):
     resolve_reports = register_directory(bp, room)
     register_analysis(app, bp, room, resolve_reports)
     register_fixtures(app, bp, room, zone)
+    register_predictions(bp, room, zone)
     app.register_blueprint(bp)
