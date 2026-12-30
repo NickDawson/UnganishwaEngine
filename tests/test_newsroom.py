@@ -267,13 +267,15 @@ class NewsroomTests(unittest.TestCase):
     def test_daily_automation(self, get):
         import json
         path = '/admin/sports/daily'
+        self.assertEqual(self.client.get('/admin/sports/scores').status_code,302)
         self.assertEqual(self.client.get(path).status_code,302)
         self.login()
-        form = dict(csrf_token=self.token(),action='save',market='btts',run_at='07:00',
+        form = dict(csrf_token=self.token(),action='save',market='score',run_at='07:00',
                     pick_limit='2',history_limit='5',enabled='on')
         with patch.object(self.room,'current_user',return_value={'role':'editor'}):
             self.assertEqual(self.client.get(path).status_code,403)
             self.assertEqual(self.client.post(path,data=form).status_code,403)
+            self.assertEqual(self.client.get('/admin/sports/scores').status_code,403)
         self.assertEqual(self.client.post(path,data={}).status_code,400)
         self.assertEqual(self.client.post(path,data=dict(form,market='invalid')).status_code,400)
         self.assertIn('Daily PDFs',self.client.post(path,data=form,follow_redirects=True).text)
@@ -315,6 +317,11 @@ class NewsroomTests(unittest.TestCase):
             result=runner.invoke(args=['sports-daily'])
             self.assertEqual(result.exit_code,0,result.exception)
             self.assertIn('2 picks',result.output)
+            page = self.client.get('/admin/sports/scores').text
+            self.assertIn('Score Prediction',page)
+            self.assertIn('2–0',page)
+            self.assertNotIn('Market Odds',page)
+            self.assertIn('Download PDF',page)
             self.assertIn('Already saved',runner.invoke(args=['sports-daily']).output)
             self.assertEqual(get.call_count,6)
             self.assertEqual(self.client.post(path,data=dict(form,action='generate')).status_code,303)
@@ -324,7 +331,7 @@ class NewsroomTests(unittest.TestCase):
             self.assertEqual(len(records),1)
             picks=json.loads(records[0]['picks'])
             self.assertEqual(len(picks),2)
-            self.assertTrue(all(p['code']=='btts' and p['kickoff']>records[0]['created'] for p in picks))
+            self.assertTrue(all(p['code']=='score' and p['kickoff']>records[0]['created'] for p in picks))
             key=records[0]['id']
             self.room.sql(db,"UPDATE football_fixtures SET code='FT',home_goals=1,away_goals=1 WHERE day=?",(day,))
         original=f'{path}/{key}/original.pdf'
@@ -343,7 +350,7 @@ class NewsroomTests(unittest.TestCase):
     def test_daily_no_data(self,get):
         self.login()
         path='/admin/sports/daily'
-        self.client.post(path,data=dict(csrf_token=self.token(),action='save',market='1x2',
+        self.client.post(path,data=dict(csrf_token=self.token(),action='save',market='score',
                          run_at='00:00',pick_limit=1,history_limit=3,enabled='on'))
         get.return_value.status_code=200
         get.return_value.json.return_value={'response':[],'results':0,'errors':[]}

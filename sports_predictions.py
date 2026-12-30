@@ -39,6 +39,10 @@ def register_predictions(bp, room, zone):
                     ORDER BY f.kickoff DESC,f.id""",
                     (league,(now-timedelta(days=365)).isoformat(),now.isoformat())).fetchall()
             model = forecast(cache[league], game['home'], game['away'])
+            if book_name is None:
+                output.append(dict({k:game[k] for k in game.keys() if k not in ('payload','odds_time')},
+                                   model=model))
+                continue
             books = json.loads(game['payload'] or '[]')
             names.update(b['name'] for b in books)
             if book_name:

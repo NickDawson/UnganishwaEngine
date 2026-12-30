@@ -1,9 +1,19 @@
 import unittest
 
-from prediction_engine import compare, forecast, grade, probabilities
+from prediction_engine import exact_score, compare, forecast, grade, probabilities
 
 
 class PredictionTests(unittest.TestCase):
+    def test_exact_score(self):
+        label, probability = exact_score(dict(home_rate=2.8, away_rate=1.7))
+        self.assertEqual(label, '2–1')
+        self.assertTrue(0 < probability < 1)
+        match = dict(home=1,away=2,competition=3,kickoff='18:00')
+        pick = dict(match,code='score',label=label)
+        result = dict(match,code='FT',home_goals=2,away_goals=1)
+        self.assertEqual(grade(pick,result),('Hit','2–1'))
+        self.assertEqual(grade(pick,dict(result,home_goals=3)),('Miss','3–1'))
+
     def test_probability_mass_and_symmetry(self):
         for h,a in [(0.2,5),(1.3,1.3),(2,1),(6,6)]:
             probs = probabilities(h,a)

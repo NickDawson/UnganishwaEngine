@@ -1,0 +1,27 @@
+{% extends 'admin_base.html' %}
+{% block title %}Score Prediction{% endblock %}
+{% block content %}
+<main class="admin-dashboard sports-admin">
+  <header class="dashboard-heading">
+    <h1>Score Prediction</h1>
+    {% if key %}<a class="dashboard-primary" href="{{ url_for('sports.original',key=key) }}">Download PDF</a>{% endif %}
+  </header>
+  <section class="dashboard-panel">
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <input type="date" name="day" value="{{ day }}" required aria-label="Match date" class="form-control w-auto">
+      <button class="dashboard-primary">Show</button>
+    </form>
+    {% for match in picks %}
+    <article class="score-match">
+      <small>{{ match.time }} EAT · {{ match.league }}</small>
+      <span>{{ match.home_name }}</span>
+      <strong>{{ match.label }}</strong>
+      <span>{{ match.away_name }}</span>
+    </article>
+    {% else %}
+    <p>{% if insufficient %}Not enough previous results to predict these matches yet.{% else %}No score predictions available for this date.{% endif %}</p>
+    {% if not connected %}<a href="{{ url_for('sports.settings') }}">Connect API-Football</a>{% endif %}
+    {% endfor %}
+  </section>
+</main>
+{% endblock %}

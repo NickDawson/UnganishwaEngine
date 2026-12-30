@@ -1,5 +1,5 @@
 """Daily admin-only prediction archive and bounded historical fixture imports."""
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
 import json
 import secrets
@@ -7,16 +7,17 @@ import secrets
 import click
 from flask import abort, redirect, render_template, request, send_file, url_for
 
-from prediction_engine import MARKETS, MODEL
+from prediction_engine import exact_score, MODEL
 
 
-def select_picks(games, market, limit):
-    # A single market avoids ranking overlapping double chances against 1X2.
+def select_picks(games, limit):
     picks = []
     for game in games:
-        options = [p for p in game['choices'].values() if p['code'] == market]
-        if options:
-            picks.append(max(options, key=lambda p: p['probability']))
+        if 'home_rate' not in game['model']:
+            continue
+        label, probability = exact_score(game['model'])
+        picks.append(dict(game, code='score', market='Correct score', label=label,
+                          probability=probability, odd=None, reference=None, gap=None))
     picks.sort(key=lambda p: (-p['probability'], p['kickoff'], p['id']))
     return sorted(picks[:limit], key=lambda p: p['kickoff'])
 
@@ -32,7 +33,8 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
         sql(db, """CREATE TABLE IF NOT EXISTS daily_config (
             id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL, run_at TEXT NOT NULL,
             market TEXT NOT NULL, pick_limit INTEGER NOT NULL, history_limit INTEGER NOT NULL, last_run TEXT)""")
-        sql(db, """INSERT INTO daily_config VALUES (1,1,'07:00','1x2',6,5,NULL) ON CONFLICT DO NOTHING""")
+        sql(db, """INSERT INTO daily_config VALUES (1,1,'07:00','score',6,5,NULL) ON CONFLICT DO NOTHING""")
+        sql(db, "UPDATE daily_config SET market='score' WHERE market<>'score'")
         sql(db, """CREATE TABLE IF NOT EXISTS daily_reports (
             day TEXT PRIMARY KEY, slip_id TEXT UNIQUE REFERENCES prediction_slips(id),
             checked TEXT NOT NULL, message TEXT NOT NULL, document BYTEA)""")
@@ -100,8 +102,8 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
                 return 'Already saved'
             if not force and (not cfg['enabled'] or local.strftime('%H:%M') < cfg['run_at']):
                 return 'Waiting for schedule'
-            games, _ = preview(db,day,'',now)
-            picks = select_picks(games,cfg['market'],cfg['pick_limit'])
+            games, _ = preview(db,day,None,now)
+            picks = select_picks(games,cfg['pick_limit'])
             key, document = None, None
             if picks:
                 key = secrets.token_hex(12)
@@ -114,7 +116,7 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
                 sql(db,'INSERT INTO prediction_slips VALUES (?,?,?,?,?,?)',
                     (key,day,record['created'],'Daily automation',MODEL,json.dumps(picks)))
                 noun = 'pick' if len(picks)==1 else 'picks'
-                message = f"{len(picks)} {noun} · {MARKETS[cfg['market']][0]}"
+                message = f"{len(picks)} {noun} · Correct score"
             elif not games:
                 message = 'No upcoming fixtures in the saved schedule.'
             else:
@@ -140,6 +142,28 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
         """Run the scheduled history and prediction pass once using saved fixtures."""
         click.echo(run())
 
+    @bp.get('/scores')
+    def scores():
+        now = datetime.now(timezone.utc)
+        today = now.astimezone(zone).date().isoformat()
+        try:
+            day = date.fromisoformat(request.args.get('day', today)).isoformat()
+        except ValueError:
+            abort(400)
+        games = []
+        with room.db() as db:
+            row = sql(db, """SELECT p.id,p.picks FROM daily_reports d
+                JOIN prediction_slips p ON p.id=d.slip_id WHERE d.day=?""", (day,)).fetchone()
+            picks = json.loads(row['picks']) if row else []
+            key = row['id'] if picks and picks[0]['code']=='score' else None
+            if not key:
+                games, _ = preview(db,day,None,now)
+                picks = select_picks(games,config(db)['pick_limit'])
+        for pick in picks:
+            pick['time'] = datetime.fromisoformat(pick['kickoff']).astimezone(zone).strftime('%H:%M')
+        return render_template('sports_scores.html',day=day,picks=picks,key=key,
+                               insufficient=not picks and bool(games), connected=bool(get_key()))
+
     @bp.route('/daily',methods=['GET','POST'])
     def daily():
         if request.method == 'POST':
@@ -152,7 +176,7 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
                     run_at = datetime.strptime(request.form.get('run_at',''),'%H:%M').strftime('%H:%M')
                 except ValueError:
                     abort(400)
-                if (market not in MARKETS or limit is None or not 1<=limit<=50 or
+                if (market != 'score' or limit is None or not 1<=limit<=50 or
                         budget is None or not 0<=budget<=30):
                     abort(400)
                 with room.db() as db:
@@ -181,7 +205,7 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
                 AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL""",
                 ((now-timedelta(days=365)).isoformat(),now.isoformat())).fetchone()['n']
         return render_template('sports_daily.html',cfg=cfg,today=today,current=current,attempts=attempts,
-                               archive=archive,markets=MARKETS,results=results,pages=pages,page=page,
+                               archive=archive,results=results,pages=pages,page=page,
                                connected=bool(get_key()),last_run=cfg['last_run'])
 
     @bp.get('/daily/<key>/original.pdf')

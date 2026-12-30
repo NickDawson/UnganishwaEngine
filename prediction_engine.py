@@ -57,6 +57,13 @@ def forecast(history, home, away):
     return dict(sample=sample, home_rate=h, away_rate=a, probabilities=probabilities(h,a))
 
 
+def exact_score(model):
+    # Independent goal counts make the joint mode the pair of marginal modes.
+    home, away = (goal_distribution(model[k]) for k in ('home_rate', 'away_rate'))
+    h, a = home.index(max(home)), away.index(max(away))
+    return f'{h}–{a}', home[h] * away[a]
+
+
 def compare(model, book):
     for code, (market, line, labels) in MARKETS.items():
         prices = book.get('markets',{}).get(code,{}).get(line,{})
@@ -81,7 +88,8 @@ def grade(pick, result):
     h, a = result['home_goals'], result['away_goals']
     if result['code'] != 'FT' or h is None or a is None:
         return 'Pending', '—'
-    outcomes = {'1x2': ['Home' if h>a else 'Away' if a>h else 'Draw'],
+    outcomes = {'score': [f'{h}–{a}'],
+                '1x2': ['Home' if h>a else 'Away' if a>h else 'Draw'],
                 'totals': ['Over' if h+a>2 else 'Under'],
                 'btts': ['Yes' if h and a else 'No'],
                 'double': ['1X','12'] if h>a else ['12','X2'] if a>h else ['1X','X2']}

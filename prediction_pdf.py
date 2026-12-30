@@ -43,24 +43,37 @@ def render_slip(record,picks,zone,*,sample=False):
         return datetime.fromisoformat(value).astimezone(zone).strftime(fmt)
 
     exported = datetime.now(zone).strftime('%d %b %Y, %H:%M')
+    scores = all(p.get('code') == 'score' for p in picks)
     pages = (len(picks)+5)//6
     summary = '     '.join(f"{sum(p['status']==state for p in picks)} {state.lower()}"
                            for state in ('Hit','Miss','Pending','Review'))
     for index in range(pages):
         block(0,0,width,112,GREEN)
         text(32,30,'Unganishwa   /   SPORTS INTELLIGENCE',10,True,'#daecd9')
-        text(32,67,'Prediction slip',25,True,'#ffffff')
-        text(32,94,f"{record['day']}    •    {record['model']}    •    Saved {local(record['created'])} EAT",9,False,'#ffffff')
+        text(32,67,'Score Prediction' if scores else 'Prediction slip',25,True,'#ffffff')
+        text(32,94,record['day'] if scores else f"{record['day']}    •    {record['model']}    •    Saved {local(record['created'])} EAT",9,False,'#ffffff')
         text(392,30,'SAMPLE  /  FICTIONAL' if sample else 'PRIVATE  /  ADMIN',10,True,'#ffe2a3')
-        text(32,138,f"{len(picks)} {'selection' if len(picks)==1 else 'selections'}",11,True)
-        text(165,138,summary,10,False,GREEN)
+        if not scores:
+            text(32,138,f"{len(picks)} {'selection' if len(picks)==1 else 'selections'}",11,True)
+            text(165,138,summary,10,False,GREEN)
         block(30,155,width-60,24,'#e5eee9')
-        for x,title in [(38,'MATCH  /  EAT'),(237,'PICK'),(357,'MODEL'),(418,'MARKET'),(505,'RESULT')]:
+        columns = [(38,'MATCH  /  EAT'),(237,'PICK'),(357,'MODEL'),(418,'MARKET'),(505,'RESULT')]
+        if scores:
+            columns = [(38,'HOME'),(260,'PREDICTION'),(349,'AWAY')]
+        for x,title in columns:
             text(x,171,title,8,True,GREEN)
         for j,p in enumerate(picks[index*6:index*6+6]):
             y = 180+89*j
             if j%2:
                 block(30,y,width-60,88,'#f5f8f6')
+            if scores:
+                text(38,y+20,local(p['kickoff'],'%H:%M')+' EAT   ·   '+p['league'],9,False,GRAY,510)
+                text(38,y+50,p['home_name'],11,True,INK,211)
+                text(270,y+51,p['label'],16,True,GREEN)
+                text(349,y+50,p['away_name'],11,True,INK,207)
+                if p['status'] in ('Hit','Miss'):
+                    text(266,y+72,'FT   '+p['score'],9,False,GRAY)
+                continue
             text(38,y+17,local(p['kickoff'],'%H:%M')+'   '+p['league'],8,False,GRAY,192)
             text(38,y+36,p['home_name'],10,True,INK,192)
             text(38,y+52,p['away_name'],10,True,INK,192)
@@ -77,9 +90,12 @@ def render_slip(record,picks,zone,*,sample=False):
             text(38,y+74,source,8,False,GRAY,510)
             block(30,y+88,width-60,.65,'#d5e2dd')
         block(30,727,width-60,1,GREEN)
-        text(32,747,'Reading the slip',10,True,GREEN)
-        text(32,764,'Market = margin-adjusted probability. Gap = model minus market in percentage points (pp).',8.5)
-        text(32,779,'Only full-time scores are graded. Review means a changed or unresolved match. Estimates can be wrong.',8.5)
+        if scores:
+            text(32,752,'Predicted full-time scores are estimates.',9,False,GRAY)
+        else:
+            text(32,747,'Reading the slip',10,True,GREEN)
+            text(32,764,'Market = margin-adjusted probability. Gap = model minus market in percentage points (pp).',8.5)
+            text(32,779,'Only full-time scores are graded. Review means a changed or unresolved match. Estimates can be wrong.',8.5)
         text(32,808,f"Exported {exported} EAT    /    {record['id'][:8]}",8,False,GRAY)
         text(493,808,f'{index+1} / {pages}',8,True,GREEN)
         page.showPage()

@@ -38,10 +38,10 @@
         <label>Maximum picks<input class="form-control" type="number" min="1" max="50" required name="pick_limit" value="{{ cfg.pick_limit }}"></label>
       </div>
       <div class="sports-link">
-        <label>Market<select class="form-select" name="market">{% for key, market in markets.items() %}<option value="{{ key }}" {% if cfg.market==key %}selected{% endif %}>{{ market[0] }}</option>{% endfor %}</select></label>
+        <input type="hidden" name="market" value="score">
         <label>History requests per UTC day<input class="form-control" type="number" min="0" max="30" required name="history_limit" value="{{ cfg.history_limit }}"></label>
       </div>
-      <p><small>One pick per fixture, ranked by model probability. These estimates have not been backtested. Saved odds are included when available. Changing the settings does not replace an existing slip. Set history requests to 0 to pause imports.</small></p>
+      <p><small>One pick per fixture, ranked by model probability. These estimates have not been backtested. Changing the settings does not replace an existing slip. Set history requests to 0 to pause imports.</small></p>
       <button class="dashboard-primary" name="action" value="save">Save settings</button>
     </form>
     <section class="dashboard-panel">
