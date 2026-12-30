@@ -67,6 +67,21 @@ def register_odds(bp, room, zone, fetch, sync_error, positive, get_key):
             home TEXT NOT NULL, away TEXT NOT NULL, kickoff TEXT NOT NULL,
             updated TEXT NOT NULL, payload TEXT NOT NULL)""")
 
+    def load_odds(match):
+        key = match['id']
+        records, stamp = fetch('/odds',{'fixture':key})
+        books = parse_odds(records,key)
+        if not books:
+            raise sync_error('No supported markets returned. Any earlier snapshot is shown below.')
+        if datetime.now(timezone.utc) >= datetime.fromisoformat(match['kickoff']):
+            raise sync_error('Kickoff reached. The previous snapshot was retained.')
+        with room.db() as db:
+            sql(db, """INSERT INTO football_odds VALUES (?,?,?,?,?,?)
+                ON CONFLICT(fixture_id) DO UPDATE SET home=excluded.home,away=excluded.away,
+                kickoff=excluded.kickoff,updated=excluded.updated,payload=excluded.payload
+                WHERE football_odds.updated<=excluded.updated""",
+                (key,match['home'],match['away'],match['kickoff'],stamp,json.dumps(books)))
+
     @bp.route('/odds',methods=['GET','POST'])
     def odds():
         try:
@@ -93,18 +108,7 @@ def register_odds(bp, room, zone, fetch, sync_error, positive, get_key):
             if not eligible or not key or request.form.get('fixture')!=key:
                 abort(400)
             try:
-                records, stamp = fetch('/odds',{'fixture':key})
-                books = parse_odds(records,key)
-                if not books:
-                    raise sync_error('No supported markets returned. Any earlier snapshot is shown below.')
-                if datetime.now(timezone.utc) >= datetime.fromisoformat(match['kickoff']):
-                    raise sync_error('Kickoff reached. The previous snapshot was retained.')
-                with room.db() as db:
-                    sql(db, """INSERT INTO football_odds VALUES (?,?,?,?,?,?)
-                        ON CONFLICT(fixture_id) DO UPDATE SET home=excluded.home,away=excluded.away,
-                        kickoff=excluded.kickoff,updated=excluded.updated,payload=excluded.payload
-                        WHERE football_odds.updated<=excluded.updated""",
-                        (key,match['home'],match['away'],match['kickoff'],stamp,json.dumps(books)))
+                load_odds(match)
                 return redirect(url_for('sports.odds', day=day.isoformat(),fixture=key))
             except sync_error as exc:
                 error = str(exc)
@@ -118,3 +122,5 @@ def register_odds(bp, room, zone, fetch, sync_error, positive, get_key):
                                eligible=eligible, books=books, lines=lines, markets=MARKETS, error=error,
                                configured=bool(get_key()), used=usage['calls'] if usage else 0,
                                limit=positive('FOOTBALL_DAILY_LIMIT',90))
+
+    return load_odds

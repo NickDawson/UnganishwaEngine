@@ -22,7 +22,7 @@ def select_picks(games, limit):
     return sorted(picks[:limit], key=lambda p: p['kickoff'])
 
 
-def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
+def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load_odds):
     sql = room.sql
 
     def lock(db):
@@ -87,7 +87,6 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
                 return message
 
     def generate(force=False):
-        from prediction_pdf import render_slip
         with room.db() as db:
             lock(db)
             now = datetime.now(timezone.utc)
@@ -109,6 +108,7 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
                 key = secrets.token_hex(12)
                 record = dict(id=key,day=day,created=now.isoformat(),model=MODEL)
                 pending = [dict(p,status='Pending',score='—') for p in picks]
+                from prediction_pdf import render_slip
                 document = render_slip(record,pending,zone).getvalue()
                 finished = datetime.now(timezone.utc)
                 if finished.astimezone(zone).date()!=local.date() or picks[0]['kickoff']<=finished.isoformat():
@@ -156,7 +156,17 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
                 return redirect(url_for('sports.settings'), code=303)
             if day < today:
                 abort(400)
+            fixture = request.form.get('fixture')
             try:
+                if fixture:
+                    with room.db() as db:
+                        games, _ = preview(db,day,None,now)
+                    match = next((g for g in games if g['id']==fixture),None)
+                    if not match:
+                        flash('This match is no longer available.', 'score-error')
+                    else:
+                        load_odds(match)
+                    return redirect(url_for('sports.scores',day=day),code=303)
                 count = sync(date.fromisoformat(day))
                 if count:
                     with room.db() as db:
@@ -165,9 +175,16 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
                     if error:
                         flash(error, 'score-error')
                     if day == today:
-                        generate()
+                        try:
+                            generate()
+                        except Exception:
+                            app.logger.exception('Daily PDF failed for %s', day)
+                            flash('PDF unavailable. Showing saved match data.', 'score-error')
             except sync_error as exc:
                 flash(str(exc), 'score-error')
+            except Exception:
+                app.logger.exception('Score import failed for %s', day)
+                flash('Import failed. Showing the last saved fixtures.', 'score-error')
             return redirect(url_for('sports.scores', day=day), code=303)
 
         games = []
@@ -198,11 +215,13 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
                         reason = 'No matches left to predict for this date. Try another date.'
                     else:
                         reason = 'No fixtures found in the selected leagues. Try another date.'
-        for pick in picks:
+        selected = {p['id'] for p in picks}
+        pending = [g for g in games if g['id'] not in selected and 'home_rate' not in g['model']]
+        for pick in picks + pending:
             pick['time'] = datetime.fromisoformat(pick['kickoff']).astimezone(zone).strftime('%H:%M')
         return render_template('sports_scores.html',day=day,picks=picks,key=key,
                                reason=reason, connected=connected, can_sync=day>=today,
-                               paused=paused)
+                               paused=paused, pending=pending)
 
     @bp.route('/daily',methods=['GET','POST'])
     def daily():

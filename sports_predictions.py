@@ -6,7 +6,7 @@ import secrets
 
 from flask import abort, redirect, render_template, request, send_file, url_for
 
-from prediction_engine import MODEL, MIN_LEAGUE, MIN_TEAM, compare, forecast, grade
+from prediction_engine import MODEL, MIN_LEAGUE, MIN_TEAM, compare, forecast, grade, market_forecast
 
 
 def register_predictions(bp, room, zone):
@@ -40,6 +40,8 @@ def register_predictions(bp, room, zone):
                     (league,(now-timedelta(days=365)).isoformat(),now.isoformat())).fetchall()
             model = forecast(cache[league], game['home'], game['away'])
             if book_name is None:
+                if 'home_rate' not in model and game['payload']:
+                    model = market_forecast(json.loads(game['payload'])) or model
                 output.append(dict({k:game[k] for k in game.keys() if k not in ('payload','odds_time')},
                                    model=model))
                 continue

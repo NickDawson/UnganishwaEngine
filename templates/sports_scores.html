@@ -16,7 +16,7 @@
     {% endfor %}
     {% for match in picks %}
     <article class="score-match">
-      <small>{{ match.time }} EAT · {{ match.league }}</small>
+      <small>{{ match.time }} EAT · {{ match.league }}{% if match.model.source %} · {{ match.model.source }}{% endif %}</small>
       <span>{{ match.home_name }}</span>
       <strong>{{ match.label }}</strong>
       <span>{{ match.away_name }}</span>
@@ -36,6 +36,19 @@
         <a href="{{ url_for('sports.settings') }}">Check API connection</a>
       {% endif %}
     {% endif %}
+    {% endfor %}
+    {% for match in pending %}
+    <article class="score-match">
+      <small>{{ match.time }} EAT · {{ match.league }} · Limited history</small>
+      <span>{{ match.home_name }}</span>
+      {% if connected %}
+      <form method="post" action="{{ url_for('sports.scores',day=day) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="dashboard-primary" name="fixture" value="{{ match.id }}">Estimate</button>
+      </form>
+      {% else %}<strong>–</strong>{% endif %}
+      <span>{{ match.away_name }}</span>
+    </article>
     {% endfor %}
   </section>
 </main>

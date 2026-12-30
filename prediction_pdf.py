@@ -71,6 +71,8 @@ def render_slip(record,picks,zone,*,sample=False):
                 text(38,y+50,p['home_name'],11,True,INK,211)
                 text(270,y+51,p['label'],16,True,GREEN)
                 text(349,y+50,p['away_name'],11,True,INK,207)
+                if p.get('model',{}).get('source'):
+                    text(38,y+72,p['model']['source'],8,False,GRAY)
                 if p['status'] in ('Hit','Miss'):
                     text(266,y+72,'FT   '+p['score'],9,False,GRAY)
                 continue

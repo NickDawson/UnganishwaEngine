@@ -1,5 +1,6 @@
 """Independent Poisson baseline for regulation-time football scores."""
 from math import exp
+from functools import lru_cache
 
 MODEL = 'Poisson v1'
 MIN_LEAGUE = 10
@@ -94,3 +95,33 @@ def grade(pick, result):
                 'btts': ['Yes' if h and a else 'No'],
                 'double': ['1X','12'] if h>a else ['12','X2'] if a>h else ['1X','X2']}
     return ('Hit' if pick['label'] in outcomes[pick['code']] else 'Miss'), f'{h}–{a}'
+
+
+@lru_cache(maxsize=1)
+def _score_grid():
+    return [(h/10, a/10, probabilities(h/10, a/10))
+            for h in range(1, 51) for a in range(1, 51)]
+
+
+def market_forecast(books):
+    # Fit independent goal rates to margin-adjusted prices, averaging books.
+    targets = {}
+    for code in ('1x2', 'totals'):
+        _, line, labels = MARKETS[code]
+        samples = []
+        for book in books:
+            prices = book['markets'].get(code, {}).get(line, {})
+            if all(k in prices for k in labels):
+                weights = [1 / float(prices[k]) for k in labels]
+                samples.append([v / sum(weights) for v in weights])
+        if samples:
+            targets[code] = [sum(col)/len(samples) for col in zip(*samples)]
+    if '1x2' not in targets:
+        return None
+
+    def loss(row):
+        return sum((x-y)**2 for code, target in targets.items()
+                   for x,y in zip(row[2][code], target))
+
+    h, a, _ = min(_score_grid(), key=loss)
+    return dict(home_rate=h, away_rate=a, source='Market estimate')

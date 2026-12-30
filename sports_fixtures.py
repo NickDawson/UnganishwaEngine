@@ -177,7 +177,7 @@ def register_fixtures(app, bp, room, zone, preview):
             rows.extend(more)
         return rows, stamp
 
-    register_odds(bp, room, zone, fetch, SyncError, positive, get_key)
+    load_odds = register_odds(bp, room, zone, fetch, SyncError, positive, get_key)
     sync_followed = register_stats(bp, room, fetch, SyncError, positive, get_key)
 
     def sync(day):
@@ -195,7 +195,7 @@ def register_fixtures(app, bp, room, zone, preview):
         except (ValueError,KeyError,AttributeError,TypeError,OverflowError):
             raise SyncError('Unexpected football data. Previous data was retained.') from None
 
-    run_daily = register_daily(app, bp, room, zone, preview, sync, SyncError, get_key)
+    run_daily = register_daily(app, bp, room, zone, preview, sync, SyncError, get_key, load_odds)
 
     @bp.route('/fixtures', methods=['GET','POST'])
     def fixtures():

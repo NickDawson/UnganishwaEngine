@@ -311,6 +311,22 @@ class NewsroomTests(unittest.TestCase):
             self.assertIn('Load predictions',self.client.get(scores).text)
             self.assertEqual(get.call_count,0)
             self.assertEqual(self.client.post(scores).status_code,400)
+            result=runner.invoke(args=['sports-fixtures','--day',day])
+            self.assertEqual(result.exit_code,0,result.exception)
+            self.assertIn('Home A', self.client.get(scores).text)
+            self.assertIn('Estimate', self.client.get(scores).text)
+            key = int(day.replace('-','')) * 10
+            odds = dict(fixture=dict(id=key),bookmakers=[dict(id=1,name='Book',bets=[
+                dict(name='Match Winner',values=[dict(value=k,odd=v) for k,v in
+                     zip(('Home','Draw','Away'),('1.9','3.4','4.1'))])])])
+            with patch('sports_fixtures.requests.get') as prices, patch('sports_fixtures.datetime',Clock), patch('football_odds.datetime',Clock):
+                prices.return_value.status_code=200
+                prices.return_value.json.return_value=dict(response=[odds],results=1)
+                self.client.post(scores,data=dict(csrf_token=self.token(),fixture=key))
+                now += timedelta(seconds=1)
+                page=self.client.get(scores)
+                self.assertIn('Market estimate',page.text)
+            get.reset_mock()
             page = self.client.post(scores,data=dict(csrf_token=self.token()),follow_redirects=True)
             self.assertIn('2–0',page.text)
             self.assertEqual(get.call_count,6)
