@@ -4,7 +4,7 @@
 {% endmacro %}
 {% block body_class %}edition-site{% endblock %}
 {% block page_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='editorial/edition.css', v='newsroom-6') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='editorial/edition.css', v='newsroom-7') }}">
 {% endblock %}
 {% block masthead %}
 <header class="edition-masthead">
@@ -14,6 +14,7 @@
       <a href="{{ url_for('index') }}#briefing">News</a>
       <a href="{{ url_for('index') }}#discover">Explore the region</a>
       <a href="/about"{% if request.path == '/about' %} aria-current="page"{% endif %}>About</a>
+      <a href="{{ url_for('ads.advertise') }}"{% if request.endpoint == 'ads.advertise' %} aria-current="page"{% endif %}>Advertise with us</a>
       <a href="{{ url_for('search') }}"{% if request.endpoint == 'search' %} aria-current="page"{% endif %}>Search</a>
     </nav>
     <div class="public-language">
@@ -36,7 +37,7 @@
       <nav aria-label="Countries"><strong>Explore the region</strong>
         {% for key, info in public_countries.items() %}<a href="{{ url_for('edition', country=key, topic_slug='top-stories', language=language|default('Original')) }}#briefing">{{ info.name }}</a>{% endfor %}
       </nav>
-      <nav aria-label="About"><strong>About</strong><a href="/about">About us</a><a href="/contact">Contact</a><a href="{{ url_for('public_feedback') }}">Feedback</a><a href="/editorial-policy">Editorial policy</a><a href="/corrections">Corrections</a></nav>
+      <nav aria-label="About"><strong>About</strong><a href="/about">About us</a><a href="{{ url_for('ads.advertise') }}">Advertise with us</a><a href="/contact">Contact</a><a href="{{ url_for('public_feedback') }}">Feedback</a><a href="/editorial-policy">Editorial policy</a><a href="/corrections">Corrections</a></nav>
     </div>
     <div class="edition-footer-bottom">
       <small>© Unganishwa</small>

@@ -1,0 +1,45 @@
+{% extends 'admin_base.html' %}
+{% block title %}Ads Manager{% endblock %}
+{% block content %}
+<main class="admin-dashboard">
+  <header class="dashboard-heading">
+    <h1>Ads Manager</h1>
+    <a href="{{ url_for('ads.requests_list') }}">Ad Requests</a>
+    <a class="dashboard-primary" href="{{ url_for('ads.edit') }}">+ New Advertisement</a>
+  </header>
+  <dl class="dashboard-metrics">
+    <div><dt>Active Ads</dt><dd>{{ campaigns|selectattr('status','equalto','Active')|list|length }}</dd></div>
+    <div><dt>Impressions</dt><dd>{{ '{:,}'.format(campaigns|sum(attribute='impressions')) }}</dd></div>
+    <div><dt>Clicks</dt><dd>{{ '{:,}'.format(campaigns|sum(attribute='clicks')) }}</dd></div>
+    <div><dt>Received (TZS)</dt><dd>{{ '{:,}'.format(campaigns|selectattr('paid')|sum(attribute='amount')) }}</dd></div>
+  </dl>
+  <section class="dashboard-panel">
+    <header><h2>Below headlines</h2><small>All campaigns · EAT</small></header>
+    <p>One eligible banner is chosen at random for each page load. Impressions count when at least half the banner enters the viewport.</p>
+    {% if campaigns %}
+    <div style="overflow:auto">
+      <table class="table" style="white-space:nowrap;width:100%">
+        <thead><tr><th>Campaign</th><th>Edition</th><th>Schedule</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Fee (TZS)</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for ad in campaigns %}
+          <tr>
+            <td><a href="{{ url_for('ads.edit',key=ad.id) }}"><strong>{{ ad.name }}</strong></a><br><small>{{ ad.advertiser }}</small></td>
+            <td>{{ countries[ad.country].name if ad.country in countries else 'All editions' }}</td>
+            <td><strong>{{ ad.status }}</strong><br><small>{{ ad.starts }} – {{ ad.ends }}</small></td>
+            <td>{{ '{:,}'.format(ad.impressions) }}</td><td>{{ '{:,}'.format(ad.clicks) }}</td>
+            <td>{{ '%.2f%%'|format(100*ad.clicks/ad.impressions) if ad.impressions else '—' }}</td>
+            <td>{{ '{:,}'.format(ad.amount) }}<br><small>{{ 'Paid' if ad.paid else 'Unpaid' }}</small></td>
+            <td><form method="post" action="{{ url_for('ads.toggle',key=ad.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <a href="{{ url_for('ads.edit',key=ad.id) }}">Edit</a>
+              {% if ad.status != 'Expired' %}<button class="btn btn-light">{{ 'Resume' if ad.paused else 'Pause' }}</button>{% endif %}
+            </form></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="dashboard-empty">No campaigns yet. Create a campaign to show your first banner.</p>{% endif %}
+  </section>
+</main>
+{% endblock %}

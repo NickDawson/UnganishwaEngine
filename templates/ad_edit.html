@@ -1,0 +1,59 @@
+{% extends 'admin_base.html' %}
+{% block title %}{{ 'Edit' if key else 'New' }} Advertisement{% endblock %}
+{% block content %}
+<main class="admin-dashboard">
+  <header class="dashboard-heading">
+    <h1>{{ self.title() }}</h1><a href="{{ url_for('ads.dashboard') }}">Back to Ads Manager</a>
+  </header>
+  {% if enquiry %}
+  <section class="dashboard-panel">
+    <a href="{{ url_for('ads.requests_list', _anchor='request-' ~ enquiry.id) }}">Approved request · {{ enquiry.company }}</a>
+    <p>{{ enquiry.format }} · {{ enquiry.duration }} days{% if enquiry.budget != none %} · Proposed budget TZS {{ '{:,}'.format(enquiry.budget) }}{% endif %}</p>
+    <p style="overflow-wrap:anywhere">{{ enquiry.message }}</p>
+    <small>Enter the agreed fee below. Leave Paused checked to review the banner before publishing.</small>
+  </section>
+  {% endif %}
+  <form method="post" enctype="multipart/form-data" class="dashboard-panel">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <header>
+      <h2>Below headlines</h2><small>Dates include the full last day in East Africa time.</small>
+    </header>
+    {% if error %}<p role="alert" style="color:var(--admin-error)">{{ error }} Please reselect any new files.</p>{%
+    endif %}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:1rem">
+      <label>Campaign name<input class="form-control" name="name" required maxlength="120"
+          value="{{ data.name }}"></label>
+      <label>Advertiser<input class="form-control" name="advertiser" required maxlength="120"
+          value="{{ data.advertiser }}"></label>
+      <label>Destination URL<input class="form-control" name="destination" type="url" required maxlength="2048"
+          placeholder="https://" value="{{ data.destination }}"></label>
+      <label>Country edition<select class="form-select" name="country">
+          <option value="all">All editions</option>
+          {% for code, info in countries.items() %}<option value="{{ code }}" {% if code==data.country %}selected{%
+            endif %}>{{ info.name }}</option>{% endfor %}
+        </select></label>
+      {% for field, title in [('starts','Start date'), ('ends','End date')] %}
+      <label>{{ title }}<input class="form-control" type="date" required name="{{ field }}"
+          value="{{ data[field] }}"></label>
+      {% endfor %}
+      {% for size, title in [('desktop','Desktop · 970 × 250'),('mobile','Mobile · 320 × 100 (optional)')] %}
+      <label style="min-width:0">{{ title }}
+        <input class="form-control" type="file" accept="image/png,image/jpeg,image/webp" name="{{ size }}" {% if not key
+          and size=='desktop' %}required{% endif %}>
+        {% if key and (size=='desktop' or old.has_mobile) %}<img style="max-width:100%;max-height:130px;margin-top:8px"
+          src="{{ url_for('ads.image',key=key,size=size) }}" alt="Current {{ size }} banner">{% endif %}
+      </label>
+      {% endfor %}
+      <label>Campaign fee (TZS)<input class="form-control" type="number" min="0" max="99999999999999" required
+          name="amount" value="{{ data.amount }}"></label>
+      <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
+        <label><input type="checkbox" name="paid" {% if data.paid %}checked{% endif %}> Payment received</label>
+        <label><input type="checkbox" name="paused" {% if data.paused %}checked{% endif %}> Paused</label>
+      </div>
+    </div>
+    <p><small>JPG, PNG or WebP · Keep total uploads below 6 MB. Leave files blank to keep existing banners. Payment
+        status is for reporting only.</small></p>
+    <button class="dashboard-primary" type="submit">Save campaign</button>
+  </form>
+</main>
+{% endblock %}

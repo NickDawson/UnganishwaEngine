@@ -1,0 +1,42 @@
+{% extends 'admin_base.html' %}
+{% block title %}Ad Requests{% endblock %}
+{% block content %}
+<main class="admin-dashboard">
+  <header class="dashboard-heading">
+    <h1>Ad Requests</h1>
+    <a class="dashboard-primary" href="{{ url_for('ads.dashboard') }}">Ads Manager →</a>
+  </header>
+  {% for item in enquiries %}
+  <details id="request-{{ item.id }}" class="dashboard-panel enquiry">
+    <summary>
+      <strong>{{ item.company }}</strong>
+      <span>{{ countries[item.country].name if item.country in countries else 'All editions' }} · {{ item.duration }} days</span>
+      <small>{{ item.created|east_africa_time }} EAT</small>
+      <b>{{ item.status }}</b>
+    </summary>
+    <p>{{ item.contact }} · {{ item.email }}{% if item.phone %} · {{ item.phone }}{% endif %}</p>
+    <p>{{ item.format }} · {% if item.budget != none %}Proposed budget TZS {{ '{:,}'.format(item.budget) }}{% else %}Budget not specified{% endif %}</p>
+    <p style="white-space:pre-wrap">{{ item.message }}</p>
+    {% if item.campaign_id %}
+    <a href="{{ url_for('ads.edit', key=item.campaign_id) }}">View advertisement →</a>
+    {% else %}
+    <form method="post" action="{{ url_for('ads.review', ref=item.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% for status, label in [('Contacted','Mark as contacted'),('Approved','Approve'),('Rejected','Reject')] %}
+        {% if status != item.status %}<button class="btn btn-light" name="status" value="{{ status }}">{{ label }}</button>{% endif %}
+      {% endfor %}
+      {% if item.status == 'Approved' %}
+      <a class="dashboard-primary" href="{{ url_for('ads.edit', ref=item.id) }}">Create Advertisement →</a>
+      {% endif %}
+    </form>
+    {% endif %}
+  </details>
+  {% else %}
+  <section class="dashboard-panel">No requests yet. <a href="{{ url_for('ads.advertise') }}">View the public enquiry form →</a></section>
+  {% endfor %}
+</main>
+<script>
+  const selected = document.getElementById(location.hash.slice(1));
+  if (selected?.matches('details.enquiry')) selected.open = true;
+</script>
+{% endblock %}

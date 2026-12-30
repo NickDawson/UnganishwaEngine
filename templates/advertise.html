@@ -1,0 +1,58 @@
+{% extends 'public_base.html' %}
+{% block content %}
+<main class="container advertise-page">
+  <section class="advertise-intro">
+    <div>
+      <h1>Advertise with Unganishwa</h1>
+      <p>Reach readers across East Africa as they catch up on the day’s headlines.</p>
+      <a href="#quote">Request a quote →</a>
+    </div>
+    <div>
+      <h2>Our audience</h2>
+      <dl>
+        <div><dt>Page views</dt><dd>{{ '{:,}'.format(stats.total_visits) }}</dd></div>
+        <div><dt>Unique visitors</dt><dd>{{ '{:,}'.format(stats.total_visitors) }}</dd></div>
+        <div><dt>Country editions</dt><dd>{{ countries|length }}</dd></div>
+      </dl>
+      <small>All-time site traffic. Unique visitors are estimated by browser.</small>
+    </div>
+  </section>
+  <div class="quote-layout">
+    <section>
+      <h2>Advertising options</h2>
+      <h3>Below the headlines</h3>
+      <p>Show your banner between the lead stories and the latest news. Supply separate designs for desktop and mobile, or use one for both.</p>
+      <h3>Country or regional reach</h3>
+      <p>Choose one country edition or reach readers across all {{ countries|length }} editions. We track banner impressions and clicks.</p>
+      <h3>Sponsored content</h3>
+      <p>Tell us about the story you have in mind. Our team will review your proposal and discuss availability.</p>
+    </section>
+    <section id="quote">
+      {% if received %}
+      <h2 role="status">We received your request</h2>
+      <p>Our team will review your brief and contact you using the details you provided.</p>
+      <a href="{{ url_for('index') }}">Back to the news →</a>
+      {% else %}
+      <h2>Request a quote</h2>
+      <p>Tell us about your campaign. We’ll contact you to discuss timing and a quote.</p>
+      {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+      <form method="post" action="{{ url_for('ads.advertise') }}#quote">
+        <input type="hidden" name="token" value="{{ token }}">
+        {% for field, label, kind, length, autocomplete in [('contact','Full name','text',100,'name'),('company','Company or business','text',120,'organization'),('email','Email','email',254,'email'),('phone','Phone (optional)','tel',30,'tel')] %}
+        <label>{{ label }}<input type="{{ kind }}" name="{{ field }}" autocomplete="{{ autocomplete }}" value="{{ data[field] }}" maxlength="{{ length }}" {% if field != 'phone' %}required{% endif %}></label>
+        {% endfor %}
+        <label>Target edition<select name="country"><option value="all">All editions</option>
+          {% for key, info in countries.items() %}<option value="{{ key }}" {% if key==data.country %}selected{% endif %}>{{ info.name }}</option>{% endfor %}
+        </select></label>
+        <label>Duration<select name="duration">{% for days in durations %}<option value="{{ days }}" {% if days|string==data.duration %}selected{% endif %}>{{ days }} days</option>{% endfor %}</select></label>
+        <label>Advertising option<select name="format">{% for item in formats %}<option {% if item==data.format %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+        <label>Your budget in TZS (optional)<input name="budget" type="number" min="0" max="99999999999999" value="{{ data.budget }}"></label>
+        <label class="wide">Message<textarea translate="no" required name="message" rows="4" maxlength="2000" placeholder="What are you promoting and when would you like to start?">{{ data.message }}</textarea></label>
+        <small class="wide">We use these details to respond to your enquiry. <a href="/privacy">Privacy policy</a></small>
+        <button class="wide" type="submit">Submit request</button>
+      </form>
+      {% endif %}
+    </section>
+  </div>
+</main>
+{% endblock %}

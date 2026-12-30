@@ -15,6 +15,7 @@ import requests
 from bs4 import BeautifulSoup
 from flask import Flask, Response, abort, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
+from advertising import register_ads
 from api import register_api
 from editorial import Newsroom, plain_text
 from distribution import Studio
@@ -112,6 +113,8 @@ INFO_PAGES = {
              'The company Unganishwa operates this news discovery service and is responsible for the personal information it collects as described in this policy. The service links readers to reporting from independent publishers. For questions about this policy or requests concerning your information, contact info@unganishwa.com.'),
             ('Information you provide',
              'When you subscribe, we store your email address, subscription time and whether you subscribed through the website or mobile service. When you submit feedback, we store the name, country and comment you enter, the submission time and its source. The website also requires an email address so authorised staff can follow up on your feedback. Feedback is available to authorised staff for review. Please do not include sensitive personal information in your comments. If you register for notifications through a connected service, we store the notification token, device platform and registration time.'),
+            ('Advertising enquiries',
+             'When you request a quote, we store your name, business, email, optional phone number and budget, advertising preferences, message and submission time. Administrators use these details to review your enquiry, contact you and prepare an advertisement. Enquiries remain on file until manually removed.'),
             ('Visit statistics and technical information',
              'We record page-view counts, the country edition visited, first and most recent visit times, and a hashed browser identifier to estimate returning visitors. Where configured, we estimate your country from your IP address using a local lookup database or a trusted proxy country header. Our application analytics store the country result rather than the raw IP address. These browser identifiers are pseudonymous, not fully anonymous. The web server and hosting infrastructure may separately process IP addresses, requested URLs and browser information in access or security logs.'),
             ('Cookies used by Unganishwa',
@@ -372,7 +375,7 @@ def add_visitor_cookie(response):
 
 @app.before_request
 def track_portal_visit():
-    if (request.method != 'GET' or not request.endpoint or request.path.startswith(('/admin', '/websub/', '/static/'))
+    if ((request.blueprint == 'ads' and request.endpoint != 'ads.advertise') or request.method != 'GET' or not request.endpoint or request.path.startswith(('/admin', '/websub/', '/static/'))
             or request.endpoint in ('analytics', 'api_health', 'api_countries', 'api_topics')):
         return
     region = (request.view_args or {}).get('country', request.args.get('country', 'tanzania')).lower()
@@ -390,6 +393,8 @@ def track_portal_visit():
 def enforce_admin_session():
     if request.blueprint == 'studio' and request.method == 'POST':
         request.max_content_length = 5 * 1024 * 1024 + 64 * 1024
+    if request.endpoint == 'ads.edit' and request.method == 'POST':
+        request.max_content_length = 6 * 1024 * 1024
     return newsroom.authorize()
 
 
@@ -669,7 +674,7 @@ def edition(country, topic_slug, subcategory_slug=None):
 
 @app.before_request
 def public_language_preference():
-    if request.endpoint not in {'index', 'edition', 'search', 'information_page', 'public_feedback', 'contact', 'shared_story'}:
+    if request.endpoint not in {'index', 'edition', 'search', 'information_page', 'public_feedback', 'contact', 'shared_story', 'ads.advertise'}:
         return
     country = (request.view_args or {}).get('country') or (
         request.args.get('country') if request.endpoint == 'index' else None
@@ -761,7 +766,7 @@ def render_edition(country, topic, language='Original', subcategory_slug=None):
                      {'@type': 'ListItem', 'position': position, 'name': article['title'], 'url': article['link']}
                      for position, article in enumerate(articles, start=(page - 1) * page_size + 1)
                      if article.get('link') and article['link'] != '#']}
-    html = render_template('index.html', articles=articles, country=country,
+    html = render_template('index.html', articles=articles, choose_campaign=choose_campaign, country=country,
                            total=total, page=page, pages=pages, pagination=pagination, query=query,
                            language_urls=language_urls,
                            values=values, errors=errors, received=received,
@@ -826,7 +831,7 @@ def robots_txt():
 
 @app.route('/sitemap.xml')
 def sitemap_xml():
-    paths = ['/']
+    paths = ['/', '/advertise']
     paths.extend(f'/news/{country}/{TOPIC_SLUGS[topic]}' for country in COUNTRIES for topic in TOPICS
                  if not (country == 'tanzania' and topic == 'Top Stories'))
     paths.extend(f'/{slug}' for slug in INFO_PAGES)
@@ -1075,6 +1080,8 @@ websub = WebSub(app, newsroom, PUBLIC_SITE_URL)
 studio = Studio(app, newsroom, PUBLIC_SITE_URL)
 
 
+choose_campaign = register_ads(app, get_db, execute_sql, COUNTRIES, EAST_AFRICA_TIME,
+                               render_public_page, audience_summary)
 register_api(app, COUNTRIES, TOPICS, load_articles, deduplicate_articles,
              API_CORS_ORIGIN, get_db, execute_sql, DATABASE,
              taxonomy=newsroom.taxonomy.taxonomy, article_page=newsroom.public_article_page)

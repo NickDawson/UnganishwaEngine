@@ -30,20 +30,40 @@
 }
 body { margin: 0; background: var(--admin-workspace); color: var(--admin-text); }
 :focus-visible { outline: 2px solid var(--admin-accent-ink); outline-offset: 3px; }
-.admin-shell { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); min-height: 100dvh; }
-.admin-sidebar { position: sticky; top: 0; height: 100dvh; overflow-y: auto; background: var(--admin-card); color: var(--admin-text); border-inline-end: 1px solid var(--admin-border); }
+.admin-shell { display: grid; grid-template-columns: 16rem minmax(0, 1fr); min-height: 100dvh; }
+.admin-sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--admin-card); color: var(--admin-text); border-inline-end: 1px solid var(--admin-border); }
+.admin-sidebar-backdrop { display: none; }
 .brand-row, .admin-topbar { min-height: 4.5rem; display: flex; align-items: center; gap: .75rem; }
-.brand-row { justify-content: space-between; padding: 0 1.5rem; }
+.brand-row { justify-content: space-between; padding: 0 1.5rem; flex: none; }
 .admin-brand { display: inline-flex; align-items: center; gap: .7rem; font-weight: 750; text-decoration: none; color: inherit; font-size: 1.15rem; }
-.admin-brand span { display: grid; place-items: center; width: 2.35rem; height: 2.35rem; border-radius: .65rem; background: var(--admin-accent); color: #fff; font-size: .83rem; }
-.admin-nav { padding: 0 1rem 1.5rem; }
-.admin-nav-heading { margin: 1.1rem 0 .35rem; padding-inline: .75rem; color: var(--admin-muted); font-size: .75rem; font-weight: 500; text-transform: uppercase; }
-.admin-nav-group { gap: .25rem; background: transparent; }
-.admin-nav .list-group-item { display: flex; align-items: center; gap: .75rem; padding: .625rem .75rem; border: 0; border-radius: .5rem; font-size: .875rem; }
-.admin-nav .list-group-item:not(.active) { color: var(--admin-muted); }
-.admin-nav .list-group-item.active, .admin-nav .list-group-item:hover { color: var(--admin-accent-ink); background: var(--admin-accent-soft); }
-.admin-nav .list-group-item.active { font-weight: 600; }
-.feedback-unread-dot { align-self: flex-start; width: .55rem; height: .55rem; margin-inline-start: auto; margin-top: .15rem; flex: none; border-radius: 50%; background: #dc2626; }
+.admin-brand span { display: grid; flex: none; place-items: center; width: 2.35rem; height: 2.35rem; border-radius: .65rem; background: var(--admin-accent); color: #fff; font-size: .83rem; }
+.admin-nav {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: .25rem 1rem 1.5rem; scrollbar-width: thin; scroll-padding: 1rem;
+}
+.admin-nav-heading, .admin-settings {
+  margin: .875rem 0 0; padding-top: .875rem; border-top: 1px solid var(--admin-border);
+}
+.admin-nav-heading {
+  margin-bottom: .375rem; padding-inline: .75rem; color: var(--admin-muted);
+  font-size: .6875rem; font-weight: 650; letter-spacing: .085em; text-transform: uppercase;
+}
+.admin-nav-group { display: grid; gap: .1875rem; }
+.admin-nav-link, .admin-settings summary {
+  display: flex; align-items: center; gap: .75rem; padding: .5625rem .75rem;
+  font-size: .875rem; font-weight: 500; line-height: 1.375rem; color: var(--admin-muted);
+  border-radius: .5rem; text-decoration: none; cursor: pointer;
+}
+.admin-nav svg { flex: none; }
+.admin-nav-link:hover, .admin-settings summary:hover { background: var(--admin-workspace); color: var(--admin-text); }
+.admin-nav-link.active { font-weight: 650; color: var(--admin-accent-ink); background: var(--admin-accent-soft); }
+.admin-settings summary::-webkit-details-marker { display: none; }
+.admin-settings summary svg:last-child { margin-inline-start: auto; }
+.admin-settings[open] summary svg:last-child { transform: rotate(180deg); }
+.admin-settings .admin-nav-group { margin-top: .25rem; border-inline-start: 1px solid var(--admin-border); margin-inline-start: 1.25rem; padding-inline-start: .375rem; }
+.admin-settings .admin-nav-link { font-size: .8125rem; gap: .5rem; padding: .45rem .5rem; }
+.admin-settings .admin-nav-link svg { width: 16px; }
+.feedback-unread-dot { width: .55rem; height: .55rem; margin-inline-start: auto; flex: none; border-radius: 50%; background: #dc2626; }
 .dark .feedback-unread-dot { background: #f87171; }
 .admin-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .admin-main { min-width: 0; }
@@ -89,8 +109,11 @@ body { margin: 0; background: var(--admin-workspace); color: var(--admin-text); 
 .dark .admin-workspace :is(.nr-pill, .notice, .nr-notice, .nr-button.secondary, button.secondary) { background: var(--admin-card); color: var(--ink); }
 @media (max-width: 1023px) {
   .admin-shell { grid-template-columns: minmax(0, 1fr); }
-  .admin-sidebar { display: none; position: fixed; inset: 0 auto 0 0; width: min(16rem, 90vw); z-index: 10; box-shadow: 0 0 0 100vmax #0005; }
-  .admin-shell .admin-sidebar[data-open] { display: block; }
+  .admin-sidebar { display: none; position: fixed; inset-block: 0; inset-inline-start: 0; width: min(17rem, 90vw); z-index: 10; }
+  .admin-shell .admin-sidebar[data-open] { display: flex; }
+  .admin-sidebar-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 9; background: #0005; }
+  body:has(.admin-sidebar[data-open]) { overflow: hidden; }
+  .admin-nav-link, .admin-settings summary { min-height: 2.75rem; }
   .mobile-menu { display: inline-flex; }
   .desktop-menu { display: none; }
 }
@@ -217,3 +240,11 @@ body { margin: 0; background: var(--admin-workspace); color: var(--admin-text); 
     border-radius: .5rem; background: var(--admin-accent-soft); color: var(--admin-accent-ink);
     font-size: .8rem; font-weight: 650;
 }
+.enquiry { margin-bottom: .75rem; overflow-wrap: anywhere; scroll-margin-top: 5rem; }
+.enquiry summary, .enquiry form { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.enquiry summary { cursor: pointer; }
+.enquiry summary::before { content: '▸'; }
+.enquiry[open] summary::before { content: '▾'; }
+.enquiry summary strong { flex: 1 1 12rem; }
+.enquiry summary b { padding: .25rem .75rem; border-radius: 1rem; color: var(--admin-accent-ink); background: var(--admin-accent-soft); font-size: .8rem; }
+.enquiry form .dashboard-primary { margin: 0; }

@@ -16,19 +16,68 @@ document.addEventListener('DOMContentLoaded', () => {
     const sidebar = document.querySelector('#sidebar');
     const menu = document.querySelector('[data-nav-toggle]');
     const close = document.querySelector('[data-nav-close]');
-    const setMenu = (open) => {
-        sidebar.toggleAttribute('data-open', open);
-        menu.setAttribute('aria-expanded', String(open));
-        (open ? close : menu).focus();
-    };
-    menu?.addEventListener('click', () => setMenu(!sidebar.hasAttribute('data-open')));
-    close?.addEventListener('click', () => setMenu(false));
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && sidebar?.hasAttribute('data-open')) setMenu(false);
-    });
-    document.addEventListener('pointerdown', (event) => {
-        if (sidebar?.hasAttribute('data-open') && !sidebar.contains(event.target) && !menu.contains(event.target)) setMenu(false);
-    });
+    const backdrop = document.querySelector('[data-nav-backdrop]');
+    const main = document.querySelector('.admin-main');
+    if (sidebar && menu && close && backdrop && main) {
+        const settings = sidebar.querySelector('.admin-settings');
+        const revealActive = () => sidebar.querySelector('[aria-current="page"]')?.scrollIntoView({block: 'nearest'});
+        if (settings) {
+            try {
+                if (sessionStorage.getItem('admin-settings-open') === 'yes') settings.open = true;
+            } catch {}
+            settings.addEventListener('toggle', () => {
+                try { sessionStorage.setItem('admin-settings-open', settings.open ? 'yes' : 'no'); } catch {}
+                if (settings.open) settings.scrollIntoView({block: 'nearest'});
+            });
+        }
+        revealActive();
+        const mobile = matchMedia('(max-width: 1023px)');
+        const setMenu = (open, moveFocus = true) => {
+            sidebar.toggleAttribute('data-open', open);
+            backdrop.hidden = !open;
+            main.inert = open;
+            menu.setAttribute('aria-expanded', String(open));
+            if (open) {
+                revealActive();
+                sidebar.setAttribute('role', 'dialog');
+                sidebar.setAttribute('aria-modal', 'true');
+            } else {
+                sidebar.removeAttribute('role');
+                sidebar.removeAttribute('aria-modal');
+            }
+            if (moveFocus) (open ? close : menu).focus();
+        };
+        menu.addEventListener('click', () => setMenu(true));
+        close.addEventListener('click', () => setMenu(false));
+        backdrop.addEventListener('click', () => setMenu(false));
+        mobile.addEventListener('change', () => {
+            if (sidebar.hasAttribute('data-open')) {
+                const focusWasInSidebar = sidebar.contains(document.activeElement);
+                setMenu(false, false);
+                if (focusWasInSidebar) sidebar.querySelector('.admin-brand').focus();
+            }
+        });
+        document.addEventListener('keydown', (event) => {
+            if (!sidebar.hasAttribute('data-open')) return;
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                setMenu(false);
+            }
+            if (event.key === 'Tab') {
+                const items = [...sidebar.querySelectorAll('a[href], summary, button:not([disabled])')]
+                    .filter(item => item.getClientRects().length);
+                const first = items[0];
+                const last = items[items.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            }
+        });
+    }
 
     const reveal = document.querySelector('[data-password-toggle]');
     reveal?.addEventListener('click', () => {
