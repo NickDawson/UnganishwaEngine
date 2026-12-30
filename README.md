@@ -465,3 +465,32 @@ ignores case and extra whitespace. A shared alias is ambiguous and requires a se
 Confirm saves a link only for that analysis revision. Select “No confirmed link” and
 update to remove it. Editing the source invalidates old analysis links for the new version.
 Open a team or competition to see up to ten recent confirmed reports.
+
+### Fixtures and live scores (admin only)
+
+Set `API_FOOTBALL_KEY` in the server environment for the web service and a single
+football worker. Use a direct API-Sports key, not a RapidAPI key. Keep it out of Git.
+Restart the web service to initialise the tables. In Admin → Sports Intelligence →
+Fixtures & live scores, choose an EAT date and click Sync once, or run
+`python -m flask --app app sports-fixtures` for today. Use `--day YYYY-MM-DD` for one date.
+
+For automation supervise `python -m flask --app app sports-fixtures --watch` with the same
+virtual environment and database settings. It fetches today's fixtures every 1,200
+seconds by default, adds adjacent dates at startup and on date change, and rechecks
+yesterday before 03:00 EAT for late games. Each date costs one request. The browser
+checks the local snapshot every minute on today's page. Status and elapsed minutes
+come from the last successful sync, not a live clock. The default schedule is for
+evaluation, not minute-by-minute scoring.
+
+- `FOOTBALL_DAILY_LIMIT` defaults to 90 attempts per UTC day across this database.
+  Failed and manual requests count. Other users of the same provider key are not tracked.
+- `FOOTBALL_SYNC_SECONDS` is at least 60. For faster feeds budget for adjacent dates,
+  retries and manual calls before changing this or increasing the cap.
+- `FOOTBALL_LEAGUE_IDS` optionally replaces the default country and name filters with
+  comma-separated API-Football league IDs. The default list is in sports_fixtures.py.
+  Availability varies by league, season and subscription. Verify permitted usage with
+  the provider before wider distribution.
+- Stable provider IDs preserve subsequent team and competition edits. Initial matching
+  uses a unique local name or alias within the same sport and region. A domestic league's
+  country is a provisional team region. Review international entries marked Unverified.
+  Membership records reflect participation, not a season-specific squad list.

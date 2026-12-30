@@ -1,0 +1,241 @@
+"""Admin-only API-Football daily snapshots. Browser reads never spend provider quota."""
+from datetime import date, datetime, timedelta, timezone
+import json
+import os
+import secrets
+import time
+
+import click
+import requests
+from flask import abort, redirect, render_template, request, url_for
+
+from sports_directory import clean, normalize
+
+ENDPOINT = 'https://v3.football.api-sports.io/fixtures'
+DOMESTIC = {'tanzania': ('ligi kuu bara', 'premier league'), 'kenya': ('fkf premier league', 'premier league'),
+            'uganda': ('premier league',), 'england': ('premier league',), 'spain': ('la liga',),
+            'italy': ('serie a',), 'germany': ('bundesliga',), 'france': ('ligue 1',)}
+INTERNATIONAL = {'caf champions league', 'caf confederation cup', 'africa cup of nations',
+                 'africa cup of nations - qualification', 'uefa champions league'}
+GROUPS = ('All', 'Live', 'Upcoming', 'Finished', 'Other')
+
+
+def group(code):
+    if code in ('1H','HT','2H','ET','BT','P','LIVE'):
+        return 'Live'
+    if code in ('FT','AET','PEN','AWD','WO'):
+        return 'Finished'
+    if code in ('NS','TBD'):
+        return 'Upcoming'
+    return 'Other'
+
+
+def positive(key, default):
+    value = os.getenv(key, '').strip()
+    return int(value) if value.isascii() and value.isdigit() and 0 < len(value) <= 7 and int(value) else default
+
+
+def included(league):
+    ids = os.getenv('FOOTBALL_LEAGUE_IDS','').strip()
+    if ids:
+        return str(league['id']) in {v.strip() for v in ids.split(',')}
+    name = normalize(league['name'])
+    return name in INTERNATIONAL or name in DOMESTIC.get(normalize(league['country']), ())
+
+
+class SyncError(Exception):
+    pass
+
+
+def provider_id(value):
+    if type(value) is not int or value <= 0:
+        raise ValueError('Invalid provider ID')
+    return str(value)
+
+
+def register_fixtures(app, bp, room, zone):
+    sql = room.sql
+
+    def lock(db):
+        sql(db, 'SELECT pg_advisory_xact_lock(916703)' if room.postgres else 'BEGIN IMMEDIATE')
+
+    with room.db() as db:
+        lock(db)
+        sql(db, """CREATE TABLE IF NOT EXISTS football_ids (
+            kind TEXT NOT NULL, external_id TEXT NOT NULL, entity_id TEXT NOT NULL UNIQUE REFERENCES sports_entities(id),
+            PRIMARY KEY(kind,external_id))""")
+        sql(db, """CREATE TABLE IF NOT EXISTS football_fixtures (
+            id TEXT PRIMARY KEY, day TEXT NOT NULL, kickoff TEXT NOT NULL,
+            competition TEXT NOT NULL REFERENCES sports_entities(id),
+            home TEXT NOT NULL REFERENCES sports_entities(id), away TEXT NOT NULL REFERENCES sports_entities(id),
+            code TEXT NOT NULL, description TEXT NOT NULL, elapsed INTEGER,
+            home_goals INTEGER, away_goals INTEGER, updated TEXT NOT NULL)""")
+        sql(db, 'CREATE INDEX IF NOT EXISTS football_day ON football_fixtures(day,kickoff)')
+        sql(db, 'CREATE TABLE IF NOT EXISTS football_usage (day TEXT PRIMARY KEY, calls INTEGER NOT NULL)')
+        sql(db, 'CREATE TABLE IF NOT EXISTS football_sync (day TEXT PRIMARY KEY, updated TEXT NOT NULL)')
+
+    def entity(db, kind, item, region):
+        external = provider_id(item['id'])
+        mapped = sql(db, 'SELECT entity_id FROM football_ids WHERE kind=? AND external_id=?',
+                     (kind,external)).fetchone()
+        if mapped:
+            return mapped['entity_id']
+        name = clean(item['name'])
+        # A competition's country is not necessarily a club's home country.
+        candidates = sql(db, """SELECT e.* FROM sports_entities e WHERE e.kind=? AND sport_key='football'
+                         AND region_key=? AND e.archived=0 AND NOT EXISTS
+                         (SELECT 1 FROM football_ids f WHERE f.entity_id=e.id)""", (kind,normalize(region)))
+        matches = [r['id'] for r in candidates if normalize(name) in
+                   {r['name_key'], *(normalize(v) for v in json.loads(r['aliases']))}]
+        if len(matches) == 1:
+            key = matches[0]
+        else:
+            key = secrets.token_hex(16)
+            if sql(db, """SELECT id FROM sports_entities WHERE kind=? AND name_key=? AND
+                        region_key=? AND sport_key='football'""", (kind,normalize(name),normalize(region))).fetchone():
+                region = f'Unverified #{external}'
+            sql(db, """INSERT INTO sports_entities
+                (id,kind,name,region,sport,name_key,region_key,sport_key,aliases,archived)
+                VALUES (?,?,?,?,'Football',?,?,'football','[]',0)""",
+                (key,kind,name,region,normalize(name),normalize(region)))
+        sql(db, 'INSERT INTO football_ids VALUES (?,?,?)', (kind,external,key))
+        return key
+
+    def store(db, item, day, updated):
+        fixture, league = item['fixture'], item['league']
+        kickoff = datetime.fromisoformat(fixture['date'].replace('Z','+00:00'))
+        if not kickoff.tzinfo or kickoff.astimezone(zone).date() != day:
+            raise ValueError('Wrong date')
+        status = fixture['status']
+        region = clean(league['country'])
+        competition = entity(db, 'competitions', league, region)
+        if normalize(region) in ('world','africa','europe') or normalize(league['name']) in INTERNATIONAL:
+            region = 'Unverified'
+        home, away = [entity(db, 'teams', item['teams'][side], region) for side in ('home','away')]
+        if home == away:
+            raise ValueError('Duplicate team')
+        for team in (home,away):
+            sql(db, 'INSERT INTO sports_memberships VALUES (?,?) ON CONFLICT DO NOTHING', (team,competition))
+        numbers = [status.get('elapsed'), item['goals']['home'], item['goals']['away']]
+        if any(v is not None and (type(v) is not int or not 0 <= v <= 999) for v in numbers):
+            raise ValueError('Invalid match statistics')
+        sql(db, """INSERT INTO football_fixtures
+            (id,day,kickoff,competition,home,away,code,description,elapsed,home_goals,away_goals,updated)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+            day=excluded.day,kickoff=excluded.kickoff,competition=excluded.competition,
+            home=excluded.home,away=excluded.away,code=excluded.code,description=excluded.description,
+            elapsed=excluded.elapsed,home_goals=excluded.home_goals,away_goals=excluded.away_goals,
+            updated=excluded.updated WHERE football_fixtures.updated<=excluded.updated""",
+            (provider_id(fixture['id']), day.isoformat(), kickoff.astimezone(timezone.utc).isoformat(),
+             competition, home, away, clean(status['short'],12), clean(status['long']), *numbers, updated))
+
+    def sync(day):
+        key = os.getenv('API_FOOTBALL_KEY','').strip()
+        if not key:
+            raise SyncError('Set API_FOOTBALL_KEY on the server before syncing.')
+        now = datetime.now(timezone.utc)
+        with room.db() as db:
+            used = sql(db, """INSERT INTO football_usage(day,calls) VALUES (?,1)
+                ON CONFLICT(day) DO UPDATE SET calls=football_usage.calls+1 WHERE football_usage.calls<?""",
+                (now.date().isoformat(), positive('FOOTBALL_DAILY_LIMIT', 90))).rowcount
+            if not used:
+                raise SyncError('Local daily request limit reached. The counter resets at 00:00 UTC.')
+        try:
+            response = requests.get(ENDPOINT, params={'date':day.isoformat(),'timezone':'Africa/Dar_es_Salaam'},
+                                    headers={'x-apisports-key':key}, timeout=(4,25), allow_redirects=False)
+            if response.status_code != 200:
+                raise SyncError(f'API-Football returned HTTP {response.status_code}. Check access and quota.')
+            data = response.json()
+            if data.get('errors') or data.get('paging',{}).get('total',1) > 1:
+                raise SyncError('Provider declined or returned an incomplete request. Check plan and season access.')
+            rows = data['response']
+            if not isinstance(rows,list) or len(rows) != data.get('results'):
+                raise ValueError('Invalid results')
+            selected = [r for r in rows if included(r['league'])]
+            updated = now.isoformat()
+            with room.db() as db:
+                lock(db)
+                for row in selected:
+                    store(db,row,day,updated)
+                sql(db, """INSERT INTO football_sync VALUES (?,?) ON CONFLICT(day)
+                    DO UPDATE SET updated=excluded.updated WHERE football_sync.updated<=excluded.updated""",
+                    (day.isoformat(),updated))
+            return len(selected)
+        except requests.RequestException:
+            raise SyncError('Could not reach API-Football. Previous scores were retained.') from None
+        except (ValueError,KeyError,AttributeError,TypeError,OverflowError):
+            raise SyncError('Unexpected fixture data. Previous scores were retained.') from None
+
+    @bp.route('/fixtures', methods=['GET','POST'])
+    def fixtures():
+        today = datetime.now(zone).date()
+        try:
+            day = date.fromisoformat(request.args.get('day',today.isoformat()))
+            dates = [(day+timedelta(days=n)).isoformat() for n in (-1,1)]
+        except (ValueError,OverflowError):
+            abort(400)
+        selected = request.args.get('status','All')
+        competition = request.args.get('competition','')
+        if selected not in GROUPS:
+            abort(400)
+        error = None
+        if request.method == 'POST':
+            try:
+                sync(day)
+                return redirect(url_for('sports.fixtures',day=day.isoformat(),status=selected,competition=competition))
+            except SyncError as exc:
+                error = str(exc)
+        with room.db() as db:
+            snapshot = sql(db,'SELECT updated FROM football_sync WHERE day=?',(day.isoformat(),)).fetchone()
+            usage = sql(db,'SELECT calls FROM football_usage WHERE day=?',
+                        (datetime.now(timezone.utc).date().isoformat(),)).fetchone()
+            rows = sql(db, """SELECT f.*,c.name AS league,c.region,h.name AS home_name,v.name AS away_name
+                       FROM football_fixtures f JOIN sports_entities c ON f.competition=c.id
+                       JOIN sports_entities h ON f.home=h.id JOIN sports_entities v ON f.away=v.id
+                       JOIN football_sync s ON f.day=s.day AND f.updated=s.updated
+                       WHERE f.day=? ORDER BY c.region,c.name,f.kickoff,f.id""", (day.isoformat(),)).fetchall()
+        leagues = {r['competition']:r['region']+' · '+r['league'] for r in rows}
+        if competition:
+            rows = [r for r in rows if r['competition']==competition]
+        counts = {k:sum(group(r['code'])==k for r in rows) for k in GROUPS}
+        counts['All'] = len(rows)
+        games = [dict(r, category=group(r['code'])) for r in rows
+                 if selected=='All' or group(r['code'])==selected]
+        return render_template('sports_fixtures.html', games=games, counts=counts, selected=selected,
+                               leagues=leagues, competition=competition, day=day.isoformat(), dates=dates,
+                               today=today.isoformat(), snapshot=snapshot, used=usage['calls'] if usage else 0,
+                               limit=positive('FOOTBALL_DAILY_LIMIT',90), error=error,
+                               configured=bool(os.getenv('API_FOOTBALL_KEY','').strip()))
+
+    @app.cli.command('sports-fixtures')
+    @click.option('--day', type=click.DateTime(formats=['%Y-%m-%d']))
+    @click.option('--watch', is_flag=True)
+    def collect(day, watch):
+        """Import a day once or follow today's fixtures with a daily request budget."""
+        if day and watch:
+            raise click.UsageError('Use either --day or --watch.')
+        if not os.getenv('API_FOOTBALL_KEY','').strip():
+            raise click.ClickException('Set API_FOOTBALL_KEY first.')
+        previous = None
+        while True:
+            current = day.date() if day else datetime.now(zone).date()
+            days = [current]
+            if watch:
+                # Late kickoffs can finish on the following EAT day.
+                yesterday = current - timedelta(days=1)
+                if previous != current or datetime.now(zone).hour < 3:
+                    days.append(yesterday)
+                if previous != current:
+                    days.append(current+timedelta(days=1))
+                previous = current
+            for target in days:
+                try:
+                    click.echo(f'{target}: {sync(target)} fixtures')
+                except SyncError as exc:
+                    if not watch:
+                        raise click.ClickException(str(exc)) from exc
+                    click.echo(str(exc), err=True)
+                    break
+            if not watch:
+                return
+            time.sleep(max(60,positive('FOOTBALL_SYNC_SECONDS',1200)))

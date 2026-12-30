@@ -32,7 +32,8 @@ class NewsroomTests(unittest.TestCase):
     def setUp(self):
         self.client = self.app.test_client()
         with self.room.db() as db:
-            for table in ('sports_name_choices', 'sports_memberships', 'sports_entities', 'sports_analysis',
+            for table in ('football_fixtures', 'football_ids', 'football_sync', 'football_usage',
+                          'sports_name_choices', 'sports_memberships', 'sports_entities', 'sports_analysis',
                           'newsroom_audit', 'newsroom_articles', 'newsroom_users', 'websub_subscriptions', 'trusted_sources'):
                 self.room.sql(db, f'DELETE FROM {table}')
             self.room.sql(db, '''INSERT INTO trusted_sources (id, country, topic, source_name, feed_url, is_active)
@@ -61,6 +62,58 @@ class NewsroomTests(unittest.TestCase):
         self.room.ingest(self.source, [self.article])
         with self.room.db() as db:
             return dict(self.room.sql(db, 'SELECT * FROM newsroom_articles').fetchone())
+
+    @patch.dict(os.environ, API_FOOTBALL_KEY='', FOOTBALL_LEAGUE_IDS='', FOOTBALL_DAILY_LIMIT='4')
+    @patch('sports_fixtures.requests.get')
+    def test_admin_fixtures(self, get):
+        url = '/admin/sports/fixtures?day=2026-12-30'
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.login()
+        with patch.object(self.room, 'current_user', return_value={'role':'editor'}):
+            self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertIn('not connected',self.client.get(url).text)
+        self.assertEqual(self.client.post(url).status_code,400)
+        form = dict(csrf_token=self.token())
+        self.client.post(url,data=form)
+        get.assert_not_called()
+        with self.client.session_transaction() as session:
+            last = session['admin_last_seen']
+        self.client.get(url,headers={'X-Fixture-Poll':'1'})
+        with self.client.session_transaction() as session:
+            self.assertEqual(session['admin_last_seen'],last)
+        os.environ['API_FOOTBALL_KEY']='private-test-key'
+        item = dict(fixture=dict(id=91,date='2026-12-29T21:30:00+00:00',
+                    status=dict(short='NS',long='Not started',elapsed=None)),
+                    league=dict(id=11,name='Ligi kuu Bara',country='Tanzania'),
+                    teams=dict(home=dict(id=1,name='Test Home'),away=dict(id=2,name='Test Away')),
+                    goals=dict(home=None,away=None))
+        ignored = dict(item,league=dict(id=12,name='Other',country='England'))
+        get.return_value.status_code=200
+        get.return_value.json.return_value=dict(response=[item,ignored],results=2,errors=[])
+        page = self.client.post(url,data=form,follow_redirects=True)
+        self.assertIn('Upcoming (1)', page.text)
+        self.assertIn('00:30',page.text)
+        self.assertNotIn('private-test-key',page.text)
+        self.assertIn('Test Home', self.client.get('/admin/sports/teams').text)
+        self.assertIn('Ligi kuu Bara',self.client.get('/admin/sports/competitions').text)
+        self.assertEqual(get.call_count,1)
+        item['fixture']['status']=dict(short='2H',long='Second Half',elapsed=67)
+        item['goals']=dict(home=2,away=1)
+        result=self.app.test_cli_runner().invoke(args=['sports-fixtures','--day','2026-12-30'])
+        self.assertEqual(result.exit_code,0,result.exception)
+        self.assertIn('2 – 1',self.client.get(url+'&status=Live').text)
+        self.assertNotIn('Test Home',self.client.get(url+'&status=Upcoming').text)
+        item['fixture']['status']=dict(short='FT',long='Full time',elapsed=90)
+        self.client.post(url,data=form)
+        get.return_value.json.return_value={'errors':{'plan':'denied'}}
+        self.assertIn('Provider declined',self.client.post(url,data=form).text)
+        self.assertIn('daily request limit',self.client.post(url,data=form).text)
+        self.assertEqual(get.call_count,4)
+        self.assertIn('Finished (1)', self.client.get(url).text)
+        with self.room.db() as db:
+            self.assertEqual(self.room.sql(db,'SELECT COUNT(*) AS n FROM sports_entities').fetchone()['n'],3)
+            self.assertEqual(self.room.sql(db,'SELECT COUNT(*) AS n FROM football_fixtures').fetchone()['n'],1)
+        self.assertNotIn('/admin/sports/fixtures', self.client.get('/').text)
 
     def test_sports_directory(self):
         root = '/admin/sports'

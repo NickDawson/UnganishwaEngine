@@ -1,0 +1,54 @@
+{% extends 'admin_base.html' %}
+{% block title %}Fixtures & live scores{% endblock %}
+{% block content %}
+<main class="admin-dashboard sports-admin" data-fixture-board>
+  <header class="dashboard-heading">
+    <h1>Fixtures &amp; live scores</h1>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="dashboard-primary" {% if not configured or used >= limit %}disabled{% endif %}>Sync {{ day }}</button>
+    </form>
+  </header>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if not configured %}<p class="dashboard-panel">API-Football is not connected. Set <code>API_FOOTBALL_KEY</code> on the server to enable sync. Cached fixtures remain available.</p>{% endif %}
+  <section class="dashboard-panel">
+    <header><h2>Football · {{ day }}</h2><small>East Africa time</small></header>
+    <form class="sports-link" method="get">
+      <a href="{{ url_for('sports.fixtures',day=dates[0]) }}">← Previous</a>
+      <a href="{{ url_for('sports.fixtures') }}">Today</a>
+      <a href="{{ url_for('sports.fixtures',day=dates[1]) }}">Next →</a>
+      <label>Match date<input type="date" name="day" class="form-control" value="{{ day }}" required></label>
+      <label>Competition<select name="competition" class="form-select">
+        <option value="">All competitions</option>
+        {% for key,label in leagues.items() %}<option value="{{ key }}" {% if competition==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+      <input type="hidden" name="status" value="{{ selected }}">
+      <button class="dashboard-primary">Apply</button>
+    </form>
+    <small id="fixture-usage">API-Football · {{ used }} / {{ limit }} local requests today (UTC). Sync uses one request. Match status reflects the last sync.</small>
+  </section>
+  <div id="fixture-results" aria-live="polite">
+    <nav class="fixture-status" aria-label="Match status">
+      {% for label,n in counts.items() %}
+        <a href="{{ url_for('sports.fixtures',day=day,status=label,competition=competition) }}" {% if selected==label %}aria-current="page"{% endif %}>{{ label }} ({{ n }})</a>
+      {% endfor %}
+    </nav>
+    <p>{% if snapshot %}Last sync · {{ snapshot.updated|east_africa_time }} EAT{% else %}No sync recorded for this date.{% endif %}</p>
+    {% for match in games %}
+      {% if loop.changed(match.competition) %}
+        <h2 class="fixture-league"><a href="{{ url_for('sports.entity',kind='competitions',key=match.competition) }}">{{ match.region }} · {{ match.league }}</a></h2>
+      {% endif %}
+      <div class="fixture-row">
+        <small>{{ match.kickoff|east_africa_time('%H:%M') }}</small>
+        <a href="{{ url_for('sports.entity',kind='teams',key=match.home) }}">{{ match.home_name }}</a>
+        <strong>{% if match.home_goals != none and match.away_goals != none %}{{ match.home_goals }} – {{ match.away_goals }}{% else %}vs{% endif %}</strong>
+        <a href="{{ url_for('sports.entity',kind='teams',key=match.away) }}">{{ match.away_name }}</a>
+        <small class="{{ 'fixture-live' if match.category=='Live' else '' }}" title="{{ match.description }}">{{ match.code }}{% if match.category=='Live' and match.elapsed != none %} {{ match.elapsed }}′{% endif %}</small>
+      </div>
+    {% else %}
+      <p class="dashboard-panel">{% if snapshot %}No fixtures match this selection in the last snapshot.{% else %}Sync this date to load available matches.{% endif %}</p>
+    {% endfor %}
+  </div>
+</main>
+{% if configured and day==today %}<script defer src="{{ url_for('static',filename='humdash/fixtures.js') }}"></script>{% endif %}
+{% endblock %}
