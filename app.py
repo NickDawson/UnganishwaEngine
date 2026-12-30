@@ -1081,7 +1081,7 @@ studio = Studio(app, newsroom, PUBLIC_SITE_URL)
 
 
 choose_campaign = register_ads(app, get_db, execute_sql, COUNTRIES, EAST_AFRICA_TIME,
-                               render_public_page, audience_summary)
+                               render_public_page)
 register_api(app, COUNTRIES, TOPICS, load_articles, deduplicate_articles,
              API_CORS_ORIGIN, get_db, execute_sql, DATABASE,
              taxonomy=newsroom.taxonomy.taxonomy, article_page=newsroom.public_article_page)

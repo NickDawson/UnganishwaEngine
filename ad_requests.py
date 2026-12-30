@@ -9,7 +9,7 @@ DURATIONS = (7, 14, 30, 60, 90)
 FORMATS = ('Desktop and mobile banner', 'Regional advertising', 'Sponsored content enquiry')
 
 
-def register_requests(ads, get_db, sql, countries, zone, public_page, audience_summary):
+def register_requests(ads, get_db, sql, countries, zone, public_page):
     sql("""CREATE TABLE IF NOT EXISTS ad_requests (
         id TEXT PRIMARY KEY, created TEXT NOT NULL, contact TEXT NOT NULL,
         company TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL,
@@ -60,9 +60,8 @@ def register_requests(ads, get_db, sql, countries, zone, public_page, audience_s
                 session.pop('quote_token')
                 session['quote_received'] = True
                 return redirect(url_for('ads.advertise', _anchor='quote'), code=303)
-        stats = audience_summary(get_db(), datetime.now(zone).date())
         html = public_page('advertise.html', seo_title='Advertise with us | Unganishwa',
-                           stats=stats, countries=countries, durations=DURATIONS, formats=FORMATS,
+                           countries=countries, durations=DURATIONS, formats=FORMATS,
                            data=data, token=token, error=error, received=received and not error)
         return html, 400 if error else 200, {'Cache-Control': 'private, no-store'}
 

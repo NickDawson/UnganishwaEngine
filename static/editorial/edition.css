@@ -327,8 +327,9 @@
 .advertise-intro h1 { color: inherit; font-size: clamp(2rem,4vw,3.6rem); line-height: 1.06; margin: 0; }
 .advertise-intro p { color: #ecf4ed; margin: 1rem 0 1.5rem; }
 .advertise-intro h2 { color: inherit; margin: 0; }
-.advertise-intro dl div { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; flex-wrap: wrap; border-top: 1px solid #ffffff45; padding-block: .6rem; }
-.advertise-intro dd { margin: 0; font: bold 1.6rem var(--edition-serif); color: #f2e8c9; }
+.advertise-intro ul { list-style: none; margin: 1rem 0 0; padding: 0; }
+.advertise-intro li { display: flex; gap: .75rem; border-top: 1px solid #ffffff45; padding-block: .7rem; }
+.advertise-intro li::before { content: '✓'; color: #f2e8c9; }
 .quote-layout { display: grid; grid-template-columns: 2fr 3fr; gap: clamp(1rem,5vw,4rem); margin-top: 2.5rem; }
 .quote-layout h2 { font-size: 2rem; margin: 0; }
 .quote-layout h3 { border-top: 1px solid var(--line); padding-top: 1.25rem; margin: 1.5rem 0 .4rem; font-size: 1.35rem; }

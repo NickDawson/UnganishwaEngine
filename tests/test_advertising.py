@@ -80,6 +80,9 @@ class CampaignTests(TestCase):
                 self.assertTrue(home.select_one(section + ' a[href="/advertise"]'))
         page = visitor.get('/advertise')
         self.assertEqual(page.status_code, 200)
+        self.assertIn(b'Why advertise with us?', page.data)
+        for label in (b'Our audience', b'Page views', b'Unique visitors', b'Country editions', b'All-time site traffic'):
+            self.assertNotIn(label, page.data)
         token = BeautifulSoup(page.data, 'html.parser').select_one('#quote input[name=token]')['value']
         data = dict(contact='Asha', company='Example Ltd', email='asha@example.org',
                     country='kenya', duration='30', format='Desktop and mobile banner',

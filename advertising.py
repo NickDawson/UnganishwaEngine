@@ -25,7 +25,7 @@ def banner(upload):
         raise ValueError('Use a valid JPG, PNG or WebP up to 12 megapixels and 6000 px per side.') from None
 
 
-def register_ads(app, get_db, execute, countries, zone, public_page, audience_summary):
+def register_ads(app, get_db, execute, countries, zone, public_page):
     ads = Blueprint('ads', __name__)
 
     def sql(query, args=()):
@@ -38,7 +38,7 @@ def register_ads(app, get_db, execute, countries, zone, public_page, audience_su
             ends TEXT NOT NULL, amount BIGINT NOT NULL, paid INTEGER NOT NULL,
             paused INTEGER NOT NULL, desktop BYTEA NOT NULL, mobile BYTEA,
             impressions BIGINT NOT NULL DEFAULT 0, clicks BIGINT NOT NULL DEFAULT 0)""")
-        register_requests(ads, get_db, sql, countries, zone, public_page, audience_summary)
+        register_requests(ads, get_db, sql, countries, zone, public_page)
         get_db().commit()
 
     def today():
