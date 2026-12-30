@@ -43,7 +43,18 @@
             <td><a href="{{ url_for('ads.edit',key=ad.id) }}"><strong>{{ ad.name }}</strong></a><br><small>{{ ad.advertiser }}</small></td>
             <td>{{ countries[ad.country].name if ad.country in countries else 'All editions' }}</td>
             <td><strong>{{ ad.status }}</strong><br><small>{{ ad.starts }} – {{ ad.ends }}</small></td>
-            <td>{{ '{:,}'.format(ad.impressions) }}</td><td>{{ '{:,}'.format(ad.clicks) }}</td>
+            <td>{{ '{:,}'.format(ad.impressions) }}</td><td>
+              {{ '{:,}'.format(ad.clicks) }}
+              {% if ad.clicks %}
+              <details>
+                <summary style="cursor:pointer">By country</summary>
+                {% for code, name, count in ad.origins %}
+                <div><span data-origin="{{ code }}">{{ name }}</span> · <strong>{{ '{:,}'.format(count) }}</strong></div>
+                {% endfor %}
+                {% if ad.historical %}<div>Before tracking · <strong>{{ '{:,}'.format(ad.historical) }}</strong></div>{% endif %}
+              </details>
+              {% endif %}
+            </td>
             <td>{{ '%.2f%%'|format(100*ad.clicks/ad.impressions) if ad.impressions else '—' }}</td>
             <td>{{ '{:,}'.format(ad.amount) }}<br><small>{{ 'Paid' if ad.paid else 'Unpaid' }}</small></td>
             <td><form method="post" action="{{ url_for('ads.toggle',key=ad.id) }}">
@@ -59,4 +70,12 @@
     {% else %}<p class="dashboard-empty">No campaigns yet. Create a campaign to show your first banner.</p>{% endif %}
   </section>
 </main>
+<script>
+if (window.Intl && Intl.DisplayNames) {
+  const regions = new Intl.DisplayNames(['en'], {type: 'region'});
+  document.querySelectorAll('[data-origin]').forEach(el => {
+    if (/^[A-Z]{2}$/.test(el.dataset.origin)) el.textContent = regions.of(el.dataset.origin);
+  });
+}
+</script>
 {% endblock %}

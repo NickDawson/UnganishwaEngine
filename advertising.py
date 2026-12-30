@@ -4,6 +4,7 @@ from io import BytesIO
 import secrets
 from urllib.parse import urlsplit
 
+from visitor_geo import visitor_country
 from ad_requests import register_requests
 from flask import Blueprint, Response, abort, redirect, render_template, request, url_for
 from PIL import Image, ImageOps
@@ -38,6 +39,10 @@ def register_ads(app, get_db, execute, countries, zone, public_page):
             ends TEXT NOT NULL, amount BIGINT NOT NULL, paid INTEGER NOT NULL,
             paused INTEGER NOT NULL, desktop BYTEA NOT NULL, mobile BYTEA,
             impressions BIGINT NOT NULL DEFAULT 0, clicks BIGINT NOT NULL DEFAULT 0)""")
+        sql("""CREATE TABLE IF NOT EXISTS ad_click_countries (
+            campaign_id TEXT REFERENCES ad_campaigns(id) ON DELETE CASCADE,
+            country_code TEXT NOT NULL, clicks BIGINT NOT NULL,
+            PRIMARY KEY (campaign_id, country_code))""")
         sql("""CREATE TABLE IF NOT EXISTS ad_rotation (
             id INTEGER PRIMARY KEY, seconds INTEGER NOT NULL, autoplay INTEGER NOT NULL,
             dots INTEGER NOT NULL, hover INTEGER NOT NULL, random_first INTEGER NOT NULL)""")
@@ -82,14 +87,22 @@ def register_ads(app, get_db, execute, countries, zone, public_page):
 
     @ads.get('/admin/ads')
     def dashboard():
-        rows = sql("""SELECT id,name,advertiser,country,starts,ends,amount,paid,paused,
-                   impressions,clicks FROM ad_campaigns ORDER BY starts DESC, name""").fetchall()
+        rows = sql("""SELECT a.id,name,advertiser,country,starts,ends,amount,paid,paused,
+                   impressions,a.clicks,c.country_code,c.clicks AS country_clicks
+                   FROM ad_campaigns a LEFT JOIN ad_click_countries c ON c.campaign_id=a.id
+                   ORDER BY starts DESC, name, a.id, c.clicks DESC, c.country_code""").fetchall()
         day = today()
+        names = {item['code']: item['name'] for item in countries.values()}
         campaigns = []
         for row in rows:
-            status = ('Expired' if row['ends'] < day else 'Paused' if row['paused']
-                      else 'Scheduled' if row['starts'] > day else 'Active')
-            campaigns.append(dict(row, status=status))
+            if not campaigns or campaigns[-1]['id'] != row['id']:
+                status = ('Expired' if row['ends'] < day else 'Paused' if row['paused']
+                          else 'Scheduled' if row['starts'] > day else 'Active')
+                campaigns.append(dict(row, status=status, origins=[], historical=row['clicks']))
+            code = row['country_code']
+            if code:
+                campaigns[-1]['origins'].append((code, names.get(code, code), row['country_clicks']))
+                campaigns[-1]['historical'] -= row['country_clicks']
         return render_template('ads.html', campaigns=campaigns, countries=countries, rotation=settings())
 
     @ads.route('/admin/ads/new', methods=['GET', 'POST'])
@@ -195,7 +208,11 @@ def register_ads(app, get_db, execute, countries, zone, public_page):
         if not row:
             abort(404)
         if request.method == 'GET':
+            origin = visitor_country(request)
             sql('UPDATE ad_campaigns SET clicks=clicks+1 WHERE id=?', (key,))
+            sql("""INSERT INTO ad_click_countries (campaign_id, country_code, clicks)
+                   VALUES (?, ?, 1) ON CONFLICT (campaign_id, country_code)
+                   DO UPDATE SET clicks=ad_click_countries.clicks+1""", (key, origin))
             get_db().commit()
         response = redirect(row['destination'])
         response.cache_control.no_store = True

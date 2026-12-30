@@ -30,6 +30,27 @@ class CampaignTests(TestCase):
                              country='tanzania', starts='2020-01-01', ends='2099-01-01',
                              destination='https://example.org/', amount='45000', paid='on')
 
+    def test_click_origins(self):
+        image = BytesIO()
+        Image.new('RGB', (100, 25)).save(image, 'PNG')
+        image.seek(0)
+        self.client.post('/admin/ads/new', data=dict(self.form, desktop=(image, 'a.png')))
+        with self.portal.app.app_context():
+            key = self.portal.headline_ads('tanzania')[0][0]['id']
+            db = self.portal.get_db()
+            db.execute('UPDATE ad_campaigns SET clicks=3')
+            db.commit()
+        url = '/campaign/' + key + '/go'
+        with patch.dict('os.environ', GEO_TRUSTED_PROXY_CIDRS='127.0.0.1/32',
+                        GEO_COUNTRY_HEADER='CF-IPCountry', GEOIP_DATABASE_PATH=''):
+            self.client.head(url)
+            for code in ('KE', 'TZ', 'KE', 'XX'):
+                self.assertEqual(self.client.get(url, headers={'CF-IPCountry': code}).status_code, 302)
+        page = self.client.get('/admin/ads').get_data(as_text=True)
+        for label, total in [('Kenya</span>', 2), ('Tanzania</span>', 1),
+                             ('Unknown</span>', 1), ('Before tracking', 3)]:
+            self.assertIn(f'{label} · <strong>{total}</strong>', page)
+
     def test_campaign(self):
         image = BytesIO()
         Image.new('RGB', (100, 25)).save(image, 'PNG')
