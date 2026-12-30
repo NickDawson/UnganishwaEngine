@@ -42,7 +42,7 @@ def register_ads(app, get_db, execute, countries, zone, public_page):
             id INTEGER PRIMARY KEY, seconds INTEGER NOT NULL, autoplay INTEGER NOT NULL,
             dots INTEGER NOT NULL, hover INTEGER NOT NULL, random_first INTEGER NOT NULL)""")
         sql("""INSERT INTO ad_rotation (id, seconds, autoplay, dots, hover, random_first)
-               VALUES (1,10,1,1,1,1) ON CONFLICT(id) DO NOTHING""")
+               VALUES (1,5,1,1,1,1) ON CONFLICT(id) DO NOTHING""")
         register_requests(ads, get_db, sql, countries, zone, public_page)
         get_db().commit()
 

@@ -129,7 +129,7 @@ class CampaignTests(TestCase):
         with self.portal.app.app_context():
             slides, options = self.portal.headline_ads('tanzania')
             self.assertEqual(len({s['id'] for s in slides}), 4)
-            self.assertEqual(options['seconds'], 10)
+            self.assertEqual(options['seconds'], 5)
             self.assertTrue(all(options[k] for k in ('dots','autoplay','hover','random_first')))
             self.assertFalse(self.portal.headline_ads('kenya')[0])
         response = self.client.post(path, data=dict(seconds=15, csrf_token=token, dots='on'), follow_redirects=True)
