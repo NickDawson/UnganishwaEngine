@@ -2,6 +2,7 @@
 from datetime import date, datetime, timedelta, timezone
 
 from sports_analysis import register_analysis
+from sports_directory import register_directory
 from flask import Blueprint, abort, render_template, request
 
 BASE = " FROM newsroom_articles a WHERE a.topic='Sports'"
@@ -88,5 +89,6 @@ def register_sports(app, room, zone):
         return render_template('sports_inbox.html', countries=room.countries, rows=rows, tags=tags,
                                sports=sports, sources=sources, filters=filters, total=total, page=page, pages=pages)
 
-    register_analysis(app, bp, room)
+    resolve_reports = register_directory(bp, room)
+    register_analysis(app, bp, room, resolve_reports)
     app.register_blueprint(bp)

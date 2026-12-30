@@ -1,0 +1,44 @@
+{% extends 'admin_base.html' %}
+{% block title %}{{ kind|capitalize }}{% endblock %}
+{% block content %}
+<main class="admin-dashboard sports-admin">
+  <header class="dashboard-heading">
+    <h1>{{ kind|capitalize }}</h1>
+    <a class="dashboard-primary" href="{{ url_for('sports.entity',kind=kind) }}">+ Add {{ label|lower }}</a>
+  </header>
+  <form class="dashboard-panel sports-link" method="get">
+    <label>Search {{ kind }}<input class="form-control" type="search" name="q" maxlength="120" placeholder="Name, alias, sport or region" value="{{ term }}"></label>
+    <label>Status<select class="form-select" name="archived">
+      <option value="0">Active</option><option value="1" {% if archived %}selected{% endif %}>Archived</option>
+    </select></label>
+    <button class="dashboard-primary">Search</button>
+    <a href="{{ url_for('sports.'+kind) }}">Reset</a>
+  </form>
+  <section class="dashboard-panel">
+    <header><h2>{{ total }} {{ label|lower if total==1 else kind }}</h2>
+      <a href="{{ url_for('sports.analysis',state='Approved') }}">Link approved reports →</a>
+    </header>
+    {% for row in rows %}
+    <div class="sports-record">
+      <div><a href="{{ url_for('sports.entity',kind=kind,key=row.id) }}"><strong>{{ row.name }}</strong></a>
+        <br><small>{{ row.sport }} · {{ row.region }}</small>
+      </div>
+      <div><small>Aliases</small><br>{{ row.aliases|join(', ') or '—' }}</div>
+      <div><small>{{ 'Competitions' if kind=='teams' else 'Teams' }} ({{ row.links|length }})</small><br>
+        {% for link in row.links %}
+          {% set item = entities[link] %}
+          <a href="{{ url_for('sports.entity',kind=item.kind,key=item.id) }}">{{ item.name }}</a>{% if item.archived %} (archived){% endif %}{% if not loop.last %}, {% endif %}
+        {% else %}—{% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <p>{% if term or archived %}No matching records. Try a different search or status.{% else %}No {{ kind }} yet. Add a {{ label|lower }} to start matching names in approved reports.{% endif %}</p>
+    {% endfor %}
+    {% if pages>1 %}<nav class="dashboard-heading">
+      {% if page>1 %}<a href="{{ url_for('sports.'+kind,page=page-1,q=term,archived=archived|int) }}">← Previous</a>{% endif %}
+      <small>Page {{ page }} of {{ pages }}</small>
+      {% if page<pages %}<a href="{{ url_for('sports.'+kind,page=page+1,q=term,archived=archived|int) }}">Next →</a>{% endif %}
+    </nav>{% endif %}
+  </section>
+</main>
+{% endblock %}

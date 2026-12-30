@@ -1,0 +1,51 @@
+{% extends 'admin_base.html' %}
+{% block title %}{{ 'Edit' if old else 'Add' }} {{ label|lower }}{% endblock %}
+{% block content %}
+<main class="admin-dashboard sports-admin">
+  <header class="dashboard-heading">
+    <h1>{{ self.title() }}</h1>
+    <a href="{{ url_for('sports.'+kind) }}">Back to {{ kind }}</a>
+  </header>
+  <form method="post" class="dashboard-panel sports-editor">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if old %}<input type="hidden" name="version" value="{{ old.version }}">{% endif %}
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    <label>{{ label }} name<input name="name" class="form-control" maxlength="120" value="{{ data.name }}" required></label>
+    <div class="sports-link">
+      <label>Country or region<input name="region" class="form-control" list="regions" maxlength="120" required value="{{ data.region }}" placeholder="Tanzania, Africa or International"></label>
+      <datalist id="regions">{% for country in public_countries.values() %}<option value="{{ country.name }}">{% endfor %}</datalist>
+      <label>Sport<input name="sport" class="form-control" required maxlength="120" list="sports" value="{{ data.sport }}"></label>
+      <datalist id="sports">{% for sport in sports %}<option value="{{ sport.en }}">{% endfor %}</datalist>
+    </div>
+    <label>Aliases · one per line<textarea name="aliases" class="form-control" rows="4" placeholder="{{ 'Yanga\nYanga SC' if kind=='teams' else 'Alternative competition name' }}">{{ data.aliases|join('\n') }}</textarea></label>
+    <small>Only use names that refer to this {{ label|lower }}. Shared aliases require manual selection in AI analysis.</small>
+    {% if kind=='teams' %}
+    <fieldset><legend>Competitions</legend>
+      <div class="sports-picks">
+      {% for item in entities.values() if item.kind=='competitions' and (not item.archived or item.id in data.links) %}
+      <label><input type="checkbox" name="links" value="{{ item.id }}" {% if item.id in data.links %}checked{% endif %}> {{ item.name }} · {{ item.region }} · {{ item.sport }}{% if item.archived %} (archived){% endif %}</label>
+      {% else %}<small>No active competitions. You can link them later.</small>{% endfor %}
+      </div>
+    </fieldset>
+    {% elif old %}
+    <div><strong>Participating teams</strong>
+      <p>{% for link in old.links %}<a href="{{ url_for('sports.entity',kind='teams',key=link) }}">{{ entities[link].name }}</a>{% if not loop.last %}, {% endif %}{% else %}No teams linked yet.{% endfor %}</p>
+      <small>Manage participation in <a href="{{ url_for('sports.teams') }}">Teams</a>.</small>
+    </div>
+    {% endif %}
+    {% if old %}<label><input type="checkbox" name="archived" {% if data.archived %}checked{% endif %}> Archive this {{ label|lower }} and exclude it from matching</label>{% endif %}
+    <div><button class="dashboard-primary">Save {{ label|lower }}</button></div>
+  </form>
+  {% if old %}
+  <section class="dashboard-panel">
+    <header><h2>Linked reports</h2><small>Latest 10 confirmed reports</small></header>
+    <ul class="dashboard-items">
+      {% for report in reports %}
+      <li><a href="{{ url_for('sports.analysis',article=report.id) }}">{{ report.title }}</a>
+        <small>{{ report.created_at|east_africa_time }} EAT</small></li>
+      {% else %}<li>No confirmed links yet. <a href="{{ url_for('sports.analysis',state='Approved') }}">Review approved reports →</a></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

@@ -32,7 +32,8 @@ class NewsroomTests(unittest.TestCase):
     def setUp(self):
         self.client = self.app.test_client()
         with self.room.db() as db:
-            for table in ('newsroom_audit', 'newsroom_articles', 'newsroom_users', 'websub_subscriptions', 'trusted_sources'):
+            for table in ('sports_name_choices', 'sports_memberships', 'sports_entities', 'sports_analysis',
+                          'newsroom_audit', 'newsroom_articles', 'newsroom_users', 'websub_subscriptions', 'trusted_sources'):
                 self.room.sql(db, f'DELETE FROM {table}')
             self.room.sql(db, '''INSERT INTO trusted_sources (id, country, topic, source_name, feed_url, is_active)
                 VALUES (1, 'tanzania', 'Business', 'Test Publisher', 'https://example.com/feed', 1)''')
@@ -60,6 +61,61 @@ class NewsroomTests(unittest.TestCase):
         self.room.ingest(self.source, [self.article])
         with self.room.db() as db:
             return dict(self.room.sql(db, 'SELECT * FROM newsroom_articles').fetchone())
+
+    def test_sports_directory(self):
+        root = '/admin/sports'
+        team = root + '/directory/teams/new'
+        league = root + '/directory/competitions/new'
+        for path in (team, league, root+'/teams', root+'/competitions'):
+            self.assertEqual(self.client.get(path).status_code, 302)
+        self.login()
+        with patch.object(self.room, 'current_user', return_value={'role':'editor'}):
+            self.assertEqual(self.client.get(team).status_code, 403)
+            self.assertEqual(self.client.post(league, data={'csrf_token': self.token()}).status_code, 403)
+        self.assertEqual(self.client.post(team).status_code, 400)
+        self.assertIn('Team name', self.client.get(team).text)
+        self.assertIn('Competition name', self.client.get(league).text)
+        form = dict(csrf_token=self.token(), name='Test League', region='Tanzania', sport='Football')
+        for name in ('Test League', 'Test Cup'):
+            self.assertEqual(self.client.post(league, data=dict(form, name=name)).status_code, 302)
+        with self.room.db() as db:
+            ids = [r['id'] for r in self.room.sql(db, "SELECT id FROM sports_entities WHERE kind='competitions'")]
+        team_data = dict(form, name='Young Africans SC', aliases='Yanga\nYANGA\nYanga SC', links=ids)
+        self.assertIn('same sport', self.client.post(team, data=dict(team_data, sport='Rugby')).text)
+        result = self.client.post(team, data=team_data, follow_redirects=True)
+        self.assertIn('Yanga, Yanga SC', result.text)
+        self.assertIn('Test Cup', result.text)
+        self.assertIn('Young Africans SC', self.client.get(root+'/competitions').text)
+        self.assertIn('Young Africans SC', self.client.get(root+'/teams?q=YANGA').text)
+        self.assertIn('already exists', self.client.post(team, data=dict(team_data,name='young  africans sc')).text)
+        self.assertEqual(self.client.post(team,data=dict(team_data,name='Second FC',region='Kenya')).status_code,302)
+        story = self.seed()
+        with self.room.db() as db:
+            self.room.sql(db, "UPDATE newsroom_articles SET topic='Sports',title='Yanga play in Test Cup.',status='published'")
+            key = self.room.sql(db, "SELECT id FROM sports_entities WHERE name='Young Africans SC'").fetchone()['id']
+        path = root+'/analysis/'+story['id']
+        facts = dict(teams=['Yanga'],competitions=['Test Cup'],players=[],coaches=[],event='Match preview',sentence=1)
+        review = dict(csrf_token=self.token(),version=story['version'],action='Analyze')
+        with patch('sports_analysis.ollama_result',return_value=facts):
+            draft = self.client.post(path,data=review,follow_redirects=True)
+        revision = BeautifulSoup(draft.text,'html.parser').select_one('[name=revision]')['value']
+        link = root+'/directory/resolve/'+story['id']
+        choice = dict(csrf_token=self.token(),revision=revision,kind='teams',mention='Yanga',entity_id=key)
+        self.assertEqual(self.client.post(link,data=choice).status_code,409)
+        report = self.client.post(path,data=dict(review,action='Approved',revision=revision),follow_redirects=True)
+        self.assertIn('Ambiguous', report.text)
+        self.assertIn('Suggested', report.text)
+        self.assertEqual(self.client.post(link,data=dict(choice,entity_id=ids[0])).status_code,400)
+        self.assertIn('Confirmed',self.client.post(link,data=choice,follow_redirects=True).text)
+        edit = root+'/directory/teams/'+key+'/edit'
+        self.assertIn('Young Africans SC',self.client.get(edit).text)
+        self.assertIn('Yanga play in Test Cup.', self.client.get(edit).text)
+        self.client.post(edit,data=dict(team_data,version=1,archived='on'))
+        self.assertEqual(self.client.post(edit,data=dict(team_data,version=1)).status_code,409)
+        self.assertIn('Archived',self.client.get(root+'/analysis').text)
+        self.assertIn('Young Africans SC',self.client.get(root+'/teams?archived=1').text)
+        self.assertNotIn('Young Africans SC',self.client.get(root+'/teams').text)
+        self.assertNotIn('/admin/sports',self.client.get('/').text)
 
     def test_private_sports_analysis(self):
         from requests import ConnectionError

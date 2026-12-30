@@ -64,7 +64,7 @@ def extract(text, model):
     return result
 
 
-def register_analysis(app, bp, room):
+def register_analysis(app, bp, room, resolve_reports):
     sql = room.sql
     with room.db() as db:
         sql(db, """CREATE TABLE IF NOT EXISTS sports_analysis (
@@ -123,6 +123,7 @@ def register_analysis(app, bp, room):
                        ' ORDER BY a.created_at DESC,a.id LIMIT 10 OFFSET ?', (*params, (page-1)*10)).fetchall()
         items = [dict(r, facts=json.loads(r['payload'] or '{}'), text=source_text(r)) for r in rows]
         return render_template('sports_analysis.html', items=items, states=states, counts=counts,
+                               directory=resolve_reports(items),
                                selected=selected, page=page, pages=pages, model=model_name())
 
     @bp.post('/analysis/<article_id>')

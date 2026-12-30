@@ -33,6 +33,30 @@
         {% endfor %}
       </dl>
       <small>{{ row.model }} · {{ row.updated|east_africa_time }} EAT{% if row.reviewer %} · Reviewed by {{ row.reviewer }}{% endif %}</small>
+      {% if row.matches %}
+      <h3>Directory links</h3>
+      <small>Confirm each match for this report. Suggestions are based on exact names and aliases.</small>
+      {% for m in row.matches %}
+      <form method="post" class="sports-link" action="{{ url_for('sports.resolve',article_id=row.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="revision" value="{{ row.revision }}">
+        <input type="hidden" name="kind" value="{{ m.kind }}">
+        <input type="hidden" name="mention" value="{{ m.name }}">
+        <div><strong>{{ m.name }}</strong> · {{ m.status }}<br>
+          <a href="{{ url_for('sports.entity',kind=m.kind,name=m.name) }}">Add {{ 'team' if m.kind=='teams' else 'competition' }}</a>
+        </div>
+        <label>{{ m.kind|capitalize }}
+          <select name="entity_id" class="form-select">
+            <option value="">No confirmed link</option>
+            {% for opt in directory.values() if opt.kind==m.kind %}
+            <option value="{{ opt.id }}" {% if m.match and m.match.id==opt.id %}selected{% endif %}>{{ opt.name }} · {{ opt.region }} · {{ opt.sport }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="dashboard-primary">{{ 'Update' if m.choice else 'Confirm' }}</button>
+      </form>
+      {% endfor %}
+      {% endif %}
     {% elif row.label=='Failed' %}
       <p>Could not verify the model response against this source. No facts were saved.</p>
     {% endif %}

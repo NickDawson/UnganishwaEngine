@@ -453,3 +453,15 @@ For automatic processing, supervise one separate process running
 stories per pass, newest first, and waits five minutes between passes. Use
 `--limit N` to adjust the batch size (1–100). If Ollama is unreachable the batch
 stops and pending stories remain available. Invalid outputs go to Failed for manual retry.
+
+### Sports directory (admin only)
+
+Create competitions in Sports Intelligence → Competitions, then add Teams and check
+the competitions each team participates in. Enter one alias per line. The directory starts
+empty and uses the existing newsroom database. Archiving keeps historical links intact.
+
+In AI analysis → Approved, check each suggested name against the source. Matching
+ignores case and extra whitespace. A shared alias is ambiguous and requires a selection.
+Confirm saves a link only for that analysis revision. Select “No confirmed link” and
+update to remove it. Editing the source invalidates old analysis links for the new version.
+Open a team or competition to see up to ten recent confirmed reports.

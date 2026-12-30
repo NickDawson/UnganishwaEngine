@@ -262,3 +262,13 @@ body { margin: 0; background: var(--admin-workspace); color: var(--admin-text); 
 .sports-filters label { display: grid; min-width: 0; gap: .35rem; font-size: .875rem; }
 .sports-filters :is(select,input) { min-width: 0; width: 100%; }
 .sports-filters button { margin: 0; border: 0; cursor: pointer; }
+.sports-link { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin-block: .75rem; }
+.sports-link > label { flex: 1 1 14rem; min-width: 0; }
+.sports-link > div { flex: 1 1 10rem; }
+.sports-admin .sports-link button { margin: 0; }
+.sports-link :is(select,input), .sports-editor :is(input:not([type=checkbox]),textarea) { display: block; width: 100%; margin-top: .35rem; }
+.sports-editor { display: grid; gap: .85rem; max-width: 54rem; }
+.sports-editor fieldset { min-width: 0; padding: .75rem; border: 1px solid var(--admin-border); }
+.sports-editor [role=alert] { color: var(--admin-error); }
+.sports-picks { display: grid; gap: .5rem; max-height: 15rem; overflow: auto; }
+.sports-record { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: .75rem; border-top: 1px solid var(--admin-border); padding: 1rem 0; overflow-wrap: anywhere; }
