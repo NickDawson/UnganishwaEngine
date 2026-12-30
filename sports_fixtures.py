@@ -12,6 +12,7 @@ from flask import abort, redirect, render_template, request, url_for
 from sports_directory import clean, normalize
 from football_statistics import register_stats
 from sports_settings import register_settings
+from sports_daily import register_daily
 from football_odds import register_odds
 
 ENDPOINT = 'https://v3.football.api-sports.io/fixtures'
@@ -56,7 +57,7 @@ def provider_id(value):
     return str(value)
 
 
-def register_fixtures(app, bp, room, zone):
+def register_fixtures(app, bp, room, zone, preview):
     sql = room.sql
 
     def lock(db):
@@ -73,6 +74,7 @@ def register_fixtures(app, bp, room, zone):
             home TEXT NOT NULL REFERENCES sports_entities(id), away TEXT NOT NULL REFERENCES sports_entities(id),
             code TEXT NOT NULL, description TEXT NOT NULL, elapsed INTEGER,
             home_goals INTEGER, away_goals INTEGER, updated TEXT NOT NULL)""")
+        sql(db, 'CREATE INDEX IF NOT EXISTS fixture_history ON football_fixtures(competition,code,kickoff)')
         sql(db, 'CREATE INDEX IF NOT EXISTS football_day ON football_fixtures(day,kickoff)')
         sql(db, 'CREATE TABLE IF NOT EXISTS football_usage (day TEXT PRIMARY KEY, calls INTEGER NOT NULL)')
         sql(db, 'CREATE TABLE IF NOT EXISTS football_sync (day TEXT PRIMARY KEY, updated TEXT NOT NULL)')
@@ -193,6 +195,8 @@ def register_fixtures(app, bp, room, zone):
         except (ValueError,KeyError,AttributeError,TypeError,OverflowError):
             raise SyncError('Unexpected football data. Previous data was retained.') from None
 
+    run_daily = register_daily(app, bp, room, zone, preview, sync, SyncError, get_key)
+
     @bp.route('/fixtures', methods=['GET','POST'])
     def fixtures():
         today = datetime.now(zone).date()
@@ -246,6 +250,10 @@ def register_fixtures(app, bp, room, zone):
         previous = None
         while True:
             if watch and not get_key():
+                try:
+                    click.echo(run_daily())
+                except Exception:
+                    app.logger.exception('Could not check saved fixtures for the daily PDF.')
                 time.sleep(60)
                 continue
             current = day.date() if day else datetime.now(zone).date()
@@ -270,4 +278,8 @@ def register_fixtures(app, bp, room, zone):
                     break
             if not watch:
                 return
+            try:
+                click.echo(run_daily())
+            except Exception:
+                app.logger.exception('Daily sports automation failed. Retrying on the next fixture cycle.')
             time.sleep(max(60,positive('FOOTBALL_SYNC_SECONDS',1200)))

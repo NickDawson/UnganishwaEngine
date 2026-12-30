@@ -1,0 +1,76 @@
+{% extends 'admin_base.html' %}
+{% block title %}Daily PDFs{% endblock %}
+{% block content %}
+<main class="admin-dashboard sports-admin">
+  <header class="dashboard-heading">
+    <h1>Daily PDFs</h1>
+    <a href="{{ url_for('sports.predictions') }}">Manual predictions →</a>
+  </header>
+  <section class="dashboard-panel">
+    <header><h2>Today · {{ today }}</h2><small>East Africa time</small></header>
+    {% if current %}
+    <p><strong>{{ current.message }}</strong> · {{ current.checked|east_africa_time }} EAT</p>
+    {% endif %}
+    {% if current and current.slip_id %}
+    <div class="sports-link">
+      <a class="dashboard-primary" href="{{ url_for('sports.original',key=current.slip_id) }}">Download original PDF</a>
+      <a href="{{ url_for('sports.slip',key=current.slip_id) }}">View selections</a>
+      <a href="{{ url_for('sports.slip',key=current.slip_id,format='pdf') }}">PDF with latest results</a>
+    </div>
+    {% else %}
+    <p>{% if cfg.enabled %}The first worker pass at or after <strong>{{ cfg.run_at }} EAT</strong> saves up to {{ cfg.pick_limit }} picks. If no matches qualify, the worker retries later today.{% else %}Automatic PDF generation is paused.{% endif %}</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="dashboard-primary" name="action" value="generate">Generate now</button>
+      <small>Uses saved fixtures and odds. A successful run locks today's slip.</small>
+    </form>
+    {% endif %}
+    <p><small>Last automation check · {{ last_run|east_africa_time ~ ' EAT' if last_run else 'No run recorded yet' }}. Requires the fixtures worker.</small></p>
+    {% if not connected %}<p><a href="{{ url_for('sports.settings') }}">Connect API-Football</a> to import fixtures and historical results.</p>{% endif %}
+  </section>
+  <div class="dashboard-columns">
+    <form method="post" class="dashboard-panel">
+      <header><h2>Automation settings</h2></header>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label><input type="checkbox" name="enabled" {% if cfg.enabled %}checked{% endif %}> Generate one PDF per day</label>
+      <div class="sports-link">
+        <label>Start time (EAT)<input class="form-control" type="time" name="run_at" required value="{{ cfg.run_at }}"></label>
+        <label>Maximum picks<input class="form-control" type="number" min="1" max="50" required name="pick_limit" value="{{ cfg.pick_limit }}"></label>
+      </div>
+      <div class="sports-link">
+        <label>Market<select class="form-select" name="market">{% for key, market in markets.items() %}<option value="{{ key }}" {% if cfg.market==key %}selected{% endif %}>{{ market[0] }}</option>{% endfor %}</select></label>
+        <label>History requests per UTC day<input class="form-control" type="number" min="0" max="30" required name="history_limit" value="{{ cfg.history_limit }}"></label>
+      </div>
+      <p><small>One pick per fixture, ranked by model probability. These estimates have not been backtested. Saved odds are included when available. Changing the settings does not replace an existing slip. Set history requests to 0 to pause imports.</small></p>
+      <button class="dashboard-primary" name="action" value="save">Save settings</button>
+    </form>
+    <section class="dashboard-panel">
+      <header><h2>Historical results</h2></header>
+      <p><strong>{{ results }}</strong> full-time scores in the last 365 days</p>
+      <p><small>Recent missing dates first. Imports share the API request limit with scores and odds.</small></p>
+      <details><summary>{{ attempts|length }} import attempts today (UTC)</summary>
+        <ul class="dashboard-items">{% for row in attempts %}<li>{{ row.target }} <span>{{ row.message }}</span></li>{% endfor %}</ul>
+      </details>
+      <p><a href="{{ url_for('sports.fixtures') }}">Check fixture history →</a></p>
+    </section>
+  </div>
+  <section class="dashboard-panel" style="margin-top:1rem">
+    <header><h2>Daily archive</h2><small>Admin only</small></header>
+    <ul class="dashboard-items">
+      {% for row in archive %}
+      <li style="flex-wrap:wrap">
+        <a href="{{ url_for('sports.slip',key=row.slip_id) }}"><strong>{{ row.day }}</strong></a>
+        <span>{{ row.message }}</span>
+        <a href="{{ url_for('sports.original',key=row.slip_id) }}">Original PDF</a>
+        <a href="{{ url_for('sports.slip',key=row.slip_id,format='pdf') }}">Results PDF</a>
+      </li>
+      {% else %}<li>Daily PDFs will appear here after the first successful run.</li>{% endfor %}
+    </ul>
+    {% if pages>1 %}<nav class="dashboard-heading">
+      {% if page>1 %}<a href="{{ url_for('sports.daily',page=page-1) }}">← Previous</a>{% endif %}
+      <small>{{ page }} / {{ pages }}</small>
+      {% if page<pages %}<a href="{{ url_for('sports.daily',page=page+1) }}">Next →</a>{% endif %}
+    </nav>{% endif %}
+  </section>
+</main>
+{% endblock %}

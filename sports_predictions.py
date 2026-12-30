@@ -18,7 +18,6 @@ def register_predictions(bp, room, zone):
             id TEXT PRIMARY KEY, day TEXT NOT NULL, created TEXT NOT NULL,
             author TEXT NOT NULL, model TEXT NOT NULL, picks TEXT NOT NULL)""")
         sql(db, 'CREATE INDEX IF NOT EXISTS slips_day ON prediction_slips(day,created)')
-        sql(db, 'CREATE INDEX IF NOT EXISTS fixture_history ON football_fixtures(competition,code,kickoff)')
 
     def preview(db, day, book_name, now):
         games = sql(db, """SELECT f.id,f.kickoff,f.home,f.away,f.competition,c.name AS league,
@@ -111,3 +110,5 @@ def register_predictions(bp, room, zone):
             response.headers['Cache-Control']='private, no-store'
             return response
         return render_template('prediction_slip.html',record=record,picks=picks)
+
+    return preview

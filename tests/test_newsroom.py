@@ -32,10 +32,11 @@ class NewsroomTests(unittest.TestCase):
     def setUp(self):
         self.client = self.app.test_client()
         with self.room.db() as db:
-            for table in ('prediction_slips', 'football_odds', 'sports_credentials', 'football_follow', 'football_statistics', 'football_fixtures', 'football_ids', 'football_sync', 'football_usage',
+            for table in ('daily_reports', 'history_attempts', 'prediction_slips', 'football_odds', 'sports_credentials', 'football_follow', 'football_statistics', 'football_fixtures', 'football_ids', 'football_sync', 'football_usage',
                           'sports_name_choices', 'sports_memberships', 'sports_entities', 'sports_analysis',
                           'newsroom_audit', 'newsroom_articles', 'newsroom_users', 'websub_subscriptions', 'trusted_sources'):
                 self.room.sql(db, f'DELETE FROM {table}')
+            self.room.sql(db, "UPDATE daily_config SET enabled=1,run_at='07:00',market='1x2',pick_limit=6,history_limit=0")
             self.room.sql(db, '''INSERT INTO trusted_sources (id, country, topic, source_name, feed_url, is_active)
                 VALUES (1, 'tanzania', 'Business', 'Test Publisher', 'https://example.com/feed', 1)''')
         self.source = {'id': 1, 'country': 'tanzania', 'source_name': 'Test Publisher',
@@ -260,6 +261,99 @@ class NewsroomTests(unittest.TestCase):
         self.assertIn('(FT)',page.text)
         self.assertNotIn('Stop following',page.text)
         self.assertNotIn('test-only',page.text)
+
+    @patch.dict(os.environ, API_FOOTBALL_KEY='test-only', FOOTBALL_DAILY_LIMIT='18', FOOTBALL_LEAGUE_IDS='')
+    @patch('sports_fixtures.requests.get')
+    def test_daily_automation(self, get):
+        import json
+        path = '/admin/sports/daily'
+        self.assertEqual(self.client.get(path).status_code,302)
+        self.login()
+        form = dict(csrf_token=self.token(),action='save',market='btts',run_at='07:00',
+                    pick_limit='2',history_limit='5',enabled='on')
+        with patch.object(self.room,'current_user',return_value={'role':'editor'}):
+            self.assertEqual(self.client.get(path).status_code,403)
+            self.assertEqual(self.client.post(path,data=form).status_code,403)
+        self.assertEqual(self.client.post(path,data={}).status_code,400)
+        self.assertEqual(self.client.post(path,data=dict(form,market='invalid')).status_code,400)
+        self.assertIn('Daily PDFs',self.client.post(path,data=form,follow_redirects=True).text)
+        zone = self.module.EAST_AFRICA_TIME
+        now = datetime.now(zone).replace(hour=6,minute=40,second=0,microsecond=0)
+        day = now.date().isoformat()
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls,tz=None):
+                return now.astimezone(tz)
+
+        def reply(url,params,**kw):
+            target=params['date']
+            current=target==day
+            games=[]
+            for i in range(3 if current else 2):
+                hour=[18,19,5][i]
+                stage='NS' if current else 'FT'
+                games.append(dict(fixture=dict(id=int(target.replace('-',''))*10+i,
+                    date=f'{target}T{hour:02}:00:00+03:00',status=dict(short=stage,long=stage)),
+                    league=dict(id=15,country='Tanzania',name='Ligi kuu Bara'),
+                    teams=dict(home=dict(id=1,name='Home A'),away=dict(id=2,name='Away B')),
+                    goals=dict(home=None if current else 2,away=None if current else 1)))
+            response=Mock(status_code=200)
+            response.json.return_value=dict(response=games,results=len(games),errors=[])
+            return response
+
+        get.side_effect=reply
+        runner=self.app.test_cli_runner()
+        result=runner.invoke(args=['sports-fixtures','--day',day])
+        self.assertEqual(result.exit_code,0,result.exception)
+        with patch('sports_daily.datetime',Clock):
+            result=runner.invoke(args=['sports-daily'])
+            self.assertEqual(result.exit_code,0,result.exception)
+            self.assertIn('Waiting for schedule',result.output)
+            self.assertEqual(get.call_count,6)
+            now=now.replace(hour=7,minute=1)
+            result=runner.invoke(args=['sports-daily'])
+            self.assertEqual(result.exit_code,0,result.exception)
+            self.assertIn('2 picks',result.output)
+            self.assertIn('Already saved',runner.invoke(args=['sports-daily']).output)
+            self.assertEqual(get.call_count,6)
+            self.assertEqual(self.client.post(path,data=dict(form,action='generate')).status_code,303)
+            self.assertIn('Download original PDF',self.client.get(path).text)
+        with self.room.db() as db:
+            records=self.room.sql(db,'SELECT * FROM prediction_slips').fetchall()
+            self.assertEqual(len(records),1)
+            picks=json.loads(records[0]['picks'])
+            self.assertEqual(len(picks),2)
+            self.assertTrue(all(p['code']=='btts' and p['kickoff']>records[0]['created'] for p in picks))
+            key=records[0]['id']
+            self.room.sql(db,"UPDATE football_fixtures SET code='FT',home_goals=1,away_goals=1 WHERE day=?",(day,))
+        original=f'{path}/{key}/original.pdf'
+        pdf=self.client.get(original)
+        self.assertTrue(pdf.data.startswith(b'%PDF'))
+        self.assertIn('no-store',pdf.headers['Cache-Control'])
+        self.assertEqual(self.app.test_client().get(original).status_code,302)
+        with patch.object(self.room,'current_user',return_value={'role':'editor'}):
+            self.assertEqual(self.client.get(original).status_code,403)
+        results=self.client.get('/admin/sports/predictions/slips/'+key+'?format=pdf')
+        self.assertNotEqual(results.data,pdf.data)
+        self.assertEqual(self.client.get(original).data,pdf.data)
+
+    @patch.dict(os.environ, API_FOOTBALL_KEY='test-only',FOOTBALL_DAILY_LIMIT='1')
+    @patch('sports_fixtures.requests.get')
+    def test_daily_no_data(self,get):
+        self.login()
+        path='/admin/sports/daily'
+        self.client.post(path,data=dict(csrf_token=self.token(),action='save',market='1x2',
+                         run_at='00:00',pick_limit=1,history_limit=3,enabled='on'))
+        get.return_value.status_code=200
+        get.return_value.json.return_value={'response':[],'results':0,'errors':[]}
+        result=self.app.test_cli_runner().invoke(args=['sports-daily'])
+        self.assertEqual(result.exit_code,0,result.exception)
+        self.assertEqual(get.call_count,1)
+        page=self.client.get(path)
+        self.assertIn('No upcoming fixtures',page.text)
+        self.assertIn('daily request limit',page.text)
+        self.assertNotIn('Download original PDF',page.text)
 
     def test_prediction_slips(self):
         import json

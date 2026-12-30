@@ -93,6 +93,6 @@ def register_sports(app, room, zone):
 
     resolve_reports = register_directory(bp, room)
     register_analysis(app, bp, room, resolve_reports)
-    register_fixtures(app, bp, room, zone)
-    register_predictions(bp, room, zone)
+    preview = register_predictions(bp, room, zone)
+    register_fixtures(app, bp, room, zone, preview)
     app.register_blueprint(bp)

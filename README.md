@@ -563,3 +563,31 @@ market data and selection. Select the original match day to retrieve older slips
 Sync that date's fixtures after full time to update grading before re-exporting a PDF.
 Changed identities or kickoffs, missing records and nonstandard endings require review.
 A slip is an admin report only. It does not place a bet or publish predictions.
+
+### Historical import and daily prediction PDFs
+
+Run **one** existing `python -m flask --app app sports-fixtures --watch` process under
+a supervisor. Restart it and Gunicorn after deployment. The worker checks automation
+after each fixture cycle (default 20 minutes). No browser session is required.
+If disconnected it checks cached schedules only. To run a single scheduled pass on
+already synced fixtures, use `python -m flask --app app sports-daily`.
+
+Sports Intelligence → Daily PDFs shows the last automation check, import attempts,
+FT count and private archive. Defaults are 07:00 EAT, six 1X2 picks and five historical
+date attempts per UTC day. The first eligible pass at or after the configured time
+saves one pre-match PDF. Generate now bypasses the schedule using the local database.
+Saving locks the day's original, even if settings change. Results PDF grades the same
+picks against the latest stored scores at download. Original PDF is stored privately
+in the newsroom database, not in the static directory. No messages are sent.
+
+History uses the configured competition filter, shared football quota and existing
+date sync, working backwards up to 365 days. A date synced after 03:00 EAT the following
+day is treated as collected. Failed dates can be retried the next UTC day. Set history
+requests to zero to pause imports independently of daily PDF creation. A new installation
+may need several days of permitted data to meet the model thresholds. No qualifying
+fixtures means no slip and an automatic retry on the next cycle that day.
+
+Only scheduled matches before kickoff qualify. Each match contributes its most probable
+outcome in the configured market. Ties use the model's outcome order. Highest probabilities
+are selected first and printed in kickoff order. Odds come from saved snapshots only.
+No automatic odds requests are made. Predictions are uncalibrated estimates.
