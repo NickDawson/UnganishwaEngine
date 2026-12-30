@@ -125,3 +125,36 @@ def market_forecast(books):
 
     h, a, _ = min(_score_grid(), key=loss)
     return dict(home_rate=h, away_rate=a, source='Market estimate')
+
+
+def match_model(history, home, away, books, squad):
+    model = forecast(history, home, away)
+    if 'home_rate' not in model:
+        market = market_forecast(books)
+        if not market:
+            return model
+        model.update(market)
+    model['form'] = {}
+    for side, team in [('home',home), ('away',away)]:
+        scores = [(g['home_goals'],g['away_goals']) if g['home']==team else
+                  (g['away_goals'],g['home_goals']) for g in history
+                  if team in (g['home'],g['away'])][:5]
+        model['form'][side] = ' '.join('W' if a>b else 'L' if a<b else 'D' for a,b in scores)
+    if squad:
+        # A small, bounded heuristic: one rating point shifts goal rates by 5%.
+        change = max(-.08, min(.08, (squad['home']['mean']-squad['away']['mean'])*.05))
+        model['home_rate'] *= 1 + change
+        model['away_rate'] *= 1 - change
+        model['squad'] = squad
+    model['probabilities'] = probabilities(model['home_rate'],model['away_rate'])
+    return model
+
+
+def match_options(pick):
+    model = pick['model']
+    probs = model.get('probabilities') or probabilities(model['home_rate'],model['away_rate'])
+    labels = {'1x2': (pick['home_name'], 'Draw', pick['away_name']),
+              'totals': ('Over 2.5','Under 2.5'), 'btts': ('Yes','No'),
+              'double': ('1X','12','X2')}
+    return {code: sorted(zip(names,probs[code]),key=lambda pair:-pair[1])
+            for code,names in labels.items()}

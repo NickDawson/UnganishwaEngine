@@ -6,7 +6,7 @@ import secrets
 
 from flask import abort, redirect, render_template, request, send_file, url_for
 
-from prediction_engine import MODEL, MIN_LEAGUE, MIN_TEAM, compare, forecast, grade, market_forecast
+from prediction_engine import MODEL, MIN_LEAGUE, MIN_TEAM, compare, forecast, grade, match_model
 
 
 def register_predictions(bp, room, zone):
@@ -38,13 +38,17 @@ def register_predictions(bp, room, zone):
                     AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
                     ORDER BY f.kickoff DESC,f.id""",
                     (league,(now-timedelta(days=365)).isoformat(),now.isoformat())).fetchall()
-            model = forecast(cache[league], game['home'], game['away'])
             if book_name is None:
-                if 'home_rate' not in model and game['payload']:
-                    model = market_forecast(json.loads(game['payload'])) or model
+                squad = sql(db, '''SELECT payload FROM football_squads WHERE fixture_id=?
+                    AND home=? AND away=? AND kickoff=?''',
+                    (game['id'], game['home'], game['away'], game['kickoff'])).fetchone()
+                model = match_model(cache[league], game['home'], game['away'],
+                                    json.loads(game['payload'] or '[]'),
+                                    json.loads(squad['payload']) if squad else None)
                 output.append(dict({k:game[k] for k in game.keys() if k not in ('payload','odds_time')},
                                    model=model))
                 continue
+            model = forecast(cache[league], game['home'], game['away'])
             books = json.loads(game['payload'] or '[]')
             names.update(b['name'] for b in books)
             if book_name:

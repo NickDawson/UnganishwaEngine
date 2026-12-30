@@ -11,6 +11,16 @@
       <input type="date" name="day" value="{{ day }}" required aria-label="Match date" class="form-control w-auto">
       <button class="dashboard-primary">Show</button>
     </form>
+    {% if picks|selectattr('upcoming')|list %}
+    <p><a href="{{ url_for('sports.scores',day=day,format='pdf') }}">Download PDF · Current upcoming predictions</a></p>
+    {% endif %}
+    {% if pending and connected %}
+    <button hidden type="button" id="estimate-all" class="dashboard-primary">Estimate all remaining matches ({{ pending|length }})</button>
+    <small>Uses API-Football requests for missing predictions.</small>
+    <p role="status" id="estimate-status"></p>
+    <script defer src="{{ url_for('static',filename='humdash/score-batch.js') }}"></script>
+    {% endif %}
+    {% if picks %}<p><small>Full-time estimates · Not guaranteed. The daily PDF is a saved snapshot.</small></p>{% endif %}
     {% for message in get_flashed_messages(category_filter=['score-error']) %}
     <p role="alert">{{ message }}</p>
     {% endfor %}
@@ -20,6 +30,41 @@
       <span>{{ match.home_name }}</span>
       <strong>{{ match.label }}</strong>
       <span>{{ match.away_name }}</span>
+      {% set best = match.options['1x2'][0] %}
+      <div class="match-options">
+        {% if not match.upcoming %}<small>Saved pre-match prediction</small><br>{% endif %}
+        <b>Most likely result · {{ best[0] }} {{ '%.1f%%'|format(best[1]*100) }}</b>
+        <details>
+          <summary>Options &amp; team form</summary>
+          <p>Exact score {{ match.label }} · {{ '%.1f%%'|format(match.probability*100) }}</p>
+          {% for code, title in [('1x2','Full time'),('totals','Goals'),('btts','Both teams score'),('double','Double chance')] %}
+          <p><b>{{ title }}</b><br>
+            {% for name, chance in match.options[code] %}
+            {{ name }} {{ '%.1f%%'|format(chance*100) }}{% if not loop.last %} · {% endif %}
+            {% endfor %}
+          </p>
+          {% endfor %}
+          <p>1 = home · X = draw · 2 = away. Double chances overlap.</p>
+          <p>{{ match.model.source or 'League results' }} · Last five available league games, newest first</p>
+          {% for side, name in [('home',match.home_name),('away',match.away_name)] %}
+          <div>{{ name }} · {{ match.model.get('form',{}).get(side) or 'No form data' }}
+            {% if match.model.squad %} · {{ match.model.squad[side].mean }}/10 ({{ match.model.squad[side].count }} starters){% endif %}
+          </div>
+          {% endfor %}
+          {% if match.model.squad %}
+          <p>Starter ratings from each team's last saved match. Experimental adjustment up to 8% of expected goals.</p>
+          {% else %}
+          <p>Lineup ratings not included.</p>
+          {% if connected and match.upcoming %}
+          <form method="post" action="{{ url_for('sports.scores',day=day) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="squad">
+            <button class="dashboard-primary" name="fixture" value="{{ match.id }}">Check starting XI</button>
+          </form>
+          {% endif %}
+          {% endif %}
+        </details>
+      </div>
     </article>
     {% else %}
     <p>{{ reason }}</p>
@@ -42,7 +87,7 @@
       <small>{{ match.time }} EAT · {{ match.league }} · Limited history</small>
       <span>{{ match.home_name }}</span>
       {% if connected %}
-      <form method="post" action="{{ url_for('sports.scores',day=day) }}">
+      <form data-estimate method="post" action="{{ url_for('sports.scores',day=day) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="dashboard-primary" name="fixture" value="{{ match.id }}">Estimate</button>
       </form>

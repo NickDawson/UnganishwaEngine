@@ -10,3 +10,6 @@ __pycache__/
 
 .sports-master.key
 .sports-key-*
+
+venv/
+.venv_backup_*/

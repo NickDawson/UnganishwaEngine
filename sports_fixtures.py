@@ -12,6 +12,7 @@ from flask import abort, redirect, render_template, request, url_for
 from sports_directory import clean, normalize
 from football_statistics import register_stats
 from sports_settings import register_settings
+from football_squads import register_squads
 from sports_daily import register_daily
 from football_odds import register_odds
 
@@ -195,7 +196,8 @@ def register_fixtures(app, bp, room, zone, preview):
         except (ValueError,KeyError,AttributeError,TypeError,OverflowError):
             raise SyncError('Unexpected football data. Previous data was retained.') from None
 
-    run_daily = register_daily(app, bp, room, zone, preview, sync, SyncError, get_key, load_odds)
+    load_squad = register_squads(room, fetch, SyncError)
+    run_daily = register_daily(app, bp, room, zone, preview, sync, SyncError, get_key, load_odds, load_squad)
 
     @bp.route('/fixtures', methods=['GET','POST'])
     def fixtures():

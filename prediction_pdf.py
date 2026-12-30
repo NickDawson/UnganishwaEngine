@@ -4,6 +4,8 @@ from io import BytesIO
 import os
 from pathlib import Path
 
+from prediction_engine import match_options
+
 import reportlab
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
@@ -71,10 +73,19 @@ def render_slip(record,picks,zone,*,sample=False):
                 text(38,y+50,p['home_name'],11,True,INK,211)
                 text(270,y+51,p['label'],16,True,GREEN)
                 text(349,y+50,p['away_name'],11,True,INK,207)
-                if p.get('model',{}).get('source'):
-                    text(38,y+72,p['model']['source'],8,False,GRAY)
+                if p.get('model',{}).get('home_rate') is not None:
+                    options = match_options(p)
+                    winner, chance = options['1x2'][0]
+                    text(38,y+66,f'1X2   {winner} {chance:.0%}',8,True,GREEN,202)
+                    parts = []
+                    for code, prefix in [('totals',''),('btts','BTTS '),('double','DC ')]:
+                        name, chance = options[code][0]
+                        parts.append(f'{prefix}{name} {chance:.0%}')
+                    text(247,y+66,'    '.join(parts),8,False,INK,300)
+                    source = p['model'].get('source','League results')
+                    text(38,y+80,source + (' + starter ratings' if p['model'].get('squad') else ' · No lineup ratings'),7,False,GRAY)
                 if p['status'] in ('Hit','Miss'):
-                    text(266,y+72,'FT   '+p['score'],9,False,GRAY)
+                    text(480,y+80,'FT   '+p['score'],8,False,GRAY)
                 continue
             text(38,y+17,local(p['kickoff'],'%H:%M')+'   '+p['league'],8,False,GRAY,192)
             text(38,y+36,p['home_name'],10,True,INK,192)

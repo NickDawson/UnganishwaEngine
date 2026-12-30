@@ -322,10 +322,14 @@ class NewsroomTests(unittest.TestCase):
             with patch('sports_fixtures.requests.get') as prices, patch('sports_fixtures.datetime',Clock), patch('football_odds.datetime',Clock):
                 prices.return_value.status_code=200
                 prices.return_value.json.return_value=dict(response=[odds],results=1)
-                self.client.post(scores,data=dict(csrf_token=self.token(),fixture=key))
+                response=self.client.post(scores,data=dict(csrf_token=self.token(),fixture=key,action='estimate-batch'))
+                self.assertEqual(response.status_code,204)
                 now += timedelta(seconds=1)
                 page=self.client.get(scores)
                 self.assertIn('Market estimate',page.text)
+                self.assertIn('Most likely result',page.text)
+                self.assertIn('Double chance',page.text)
+                self.assertTrue(self.client.get(scores+'?format=pdf').data.startswith(b'%PDF'))
             get.reset_mock()
             page = self.client.post(scores,data=dict(csrf_token=self.token()),follow_redirects=True)
             self.assertIn('2–0',page.text)

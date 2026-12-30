@@ -320,3 +320,7 @@ body { margin: 0; background: var(--admin-workspace); color: var(--admin-text); 
 .score-match small {grid-column:1/-1; text-align:center; opacity:.75; font-weight:400}
 .score-match span:first-of-type {text-align:right}
 .score-match strong {font-size:1.4rem; padding:.25rem .75rem; border-radius:.5rem; background:#e7eef9; color:#234c83}
+
+.match-options {grid-column:1/-1;text-align:center;font-size:.92rem;font-weight:400}
+.match-options summary {cursor:pointer;margin:.5rem auto;text-decoration:underline}
+.match-options p {margin:.7rem auto}

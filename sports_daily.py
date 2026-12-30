@@ -7,7 +7,7 @@ import secrets
 import click
 from flask import abort, flash, redirect, render_template, request, send_file, url_for
 
-from prediction_engine import exact_score, MODEL, MIN_LEAGUE, MIN_TEAM
+from prediction_engine import match_options, exact_score, MODEL, MIN_LEAGUE, MIN_TEAM
 
 
 def select_picks(games, limit):
@@ -22,7 +22,7 @@ def select_picks(games, limit):
     return sorted(picks[:limit], key=lambda p: p['kickoff'])
 
 
-def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load_odds):
+def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load_odds, load_squad):
     sql = room.sql
 
     def lock(db):
@@ -157,15 +157,26 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
             if day < today:
                 abort(400)
             fixture = request.form.get('fixture')
+            batch = request.form.get('action') == 'estimate-batch'
+            if batch and not fixture:
+                abort(400)
             try:
                 if fixture:
                     with room.db() as db:
                         games, _ = preview(db,day,None,now)
                     match = next((g for g in games if g['id']==fixture),None)
+                    if batch:
+                        if not match or 'home_rate' in match['model']:
+                            return '', 204
+                        load_odds(match)
+                        return '', 204
                     if not match:
                         flash('This match is no longer available.', 'score-error')
                     else:
-                        load_odds(match)
+                        if request.form.get('action') == 'squad':
+                            load_squad(match)
+                        else:
+                            load_odds(match)
                     return redirect(url_for('sports.scores',day=day),code=303)
                 count = sync(date.fromisoformat(day))
                 if count:
@@ -181,9 +192,15 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
                             app.logger.exception('Daily PDF failed for %s', day)
                             flash('PDF unavailable. Showing saved match data.', 'score-error')
             except sync_error as exc:
+                if batch:
+                    if str(exc).startswith('No supported markets'):
+                        return '', 204
+                    return {'error':str(exc)}, 503
                 flash(str(exc), 'score-error')
             except Exception:
                 app.logger.exception('Score import failed for %s', day)
+                if batch:
+                    return {'error':'Could not import this match.'}, 500
                 flash('Import failed. Showing the last saved fixtures.', 'score-error')
             return redirect(url_for('sports.scores', day=day), code=303)
 
@@ -195,10 +212,17 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
                 JOIN prediction_slips p ON p.id=d.slip_id WHERE d.day=?""", (day,)).fetchone()
             picks = json.loads(row['picks']) if row else []
             key = row['id'] if picks and picks[0]['code']=='score' else None
-            if not key:
-                games, _ = preview(db,day,None,now)
+            games, _ = preview(db,day,None,now)
+            upcoming = {g['id'] for g in games}
+            if key:
+                # Keep the archived PDF immutable while showing refreshed upcoming games.
+                live = select_picks(games,len(games))
+                refreshed = {p['id'] for p in live}
+                picks = [p for p in picks if p['id'] not in refreshed] + live
+                picks.sort(key=lambda p:p['kickoff'])
+            else:
                 cfg = config(db)
-                picks = select_picks(games,cfg['pick_limit'])
+                picks = select_picks(games,len(games))
                 if not picks:
                     if day < today:
                         reason = 'No score predictions were saved for this date.'
@@ -217,8 +241,21 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
                         reason = 'No fixtures found in the selected leagues. Try another date.'
         selected = {p['id'] for p in picks}
         pending = [g for g in games if g['id'] not in selected and 'home_rate' not in g['model']]
+        for pick in picks:
+            pick['options'] = match_options(pick)
+            pick['upcoming'] = pick['id'] in upcoming
         for pick in picks + pending:
             pick['time'] = datetime.fromisoformat(pick['kickoff']).astimezone(zone).strftime('%H:%M')
+        if request.args.get('format') == 'pdf':
+            from prediction_pdf import render_slip
+            current = [dict(p,status='Pending',score='—') for p in picks if p['upcoming']]
+            if not current:
+                abort(404)
+            record = dict(id='preview', day=day, created=now.isoformat(), model=MODEL)
+            response = send_file(render_slip(record,current,zone), mimetype='application/pdf',
+                                 as_attachment=True, download_name=f'Upcoming-{day}.pdf')
+            response.headers['Cache-Control'] = 'private, no-store'
+            return response
         return render_template('sports_scores.html',day=day,picks=picks,key=key,
                                reason=reason, connected=connected, can_sync=day>=today,
                                paused=paused, pending=pending)

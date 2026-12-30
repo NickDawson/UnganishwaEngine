@@ -41,3 +41,24 @@ class PredictionTests(unittest.TestCase):
             self.assertEqual(grade(pick,dict(result,code='PEN'))[0],'Review')
             self.assertEqual(grade(pick,dict(result,code='2H'))[0],'Pending')
             self.assertEqual(grade(pick,dict(result,home='z'))[0],'Review')
+
+class MatchTests(unittest.TestCase):
+    def test_lineup_and_markets(self):
+        from football_squads import starter_form
+        from prediction_engine import match_model, match_options
+        lineup = [dict(team=dict(id=1),startXI=[dict(player=dict(id=i)) for i in range(11)])]
+        players = [dict(team=dict(id=1),players=[dict(player=dict(id=i),
+                    statistics=[dict(games=dict(rating='7.5'))]) for i in range(6)])]
+        form = starter_form(lineup,'1',players)
+        self.assertEqual(form,dict(mean=7.5,count=6))
+        players[0]['players'].pop()
+        self.assertIsNone(starter_form(lineup,'1',players))
+        history = [dict(home=1,away=2,home_goals=2,away_goals=1)]*12
+        base = match_model(history,1,2,[],None)
+        model = match_model(history,1,2,[],dict(home=form,away=dict(mean=6.5,count=7)))
+        self.assertGreater(model['home_rate'],base['home_rate'])
+        self.assertEqual(model['form']['home'],'W W W W W')
+        options = match_options(dict(model=model,home_name='A',away_name='B'))
+        self.assertEqual(options['1x2'][0][0],'A')
+        for code, pairs in options.items():
+            self.assertAlmostEqual(sum(value for _,value in pairs),2 if code=='double' else 1)
