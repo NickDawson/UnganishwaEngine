@@ -1,0 +1,62 @@
+{% extends 'admin_base.html' %}
+{% block title %}Sports AI analysis{% endblock %}
+{% block content %}
+<main class="admin-dashboard sports-admin">
+  <header class="dashboard-heading">
+    <h1>Sports AI analysis</h1>
+    <a href="{{ url_for('sports.inbox') }}">Sports news inbox →</a>
+  </header>
+  <section class="dashboard-panel">
+    <header><h2>Review queue</h2><small>Local Ollama · {{ model }}</small></header>
+    <p>Compare each draft with the headline and excerpt before approval. Decisions stay private and do not change the published story.</p>
+    <nav aria-label="Filter analysis" style="display:flex;gap:1rem;flex-wrap:wrap">
+      <a href="{{ url_for('sports.analysis') }}">All stories</a>
+      {% for state in states %}
+        <a href="{{ url_for('sports.analysis',state=state) }}" {% if selected==state %}aria-current="page" style="font-weight:bold"{% endif %}>{{ state }} ({{ counts.get(state,0) }})</a>
+      {% endfor %}
+    </nav>
+    {% if request.args.get('offline') %}<p role="alert">Ollama could not complete this request. Check the local service and model, then try again.</p>{% endif %}
+  </section>
+  {% for row in items %}
+  <article class="dashboard-panel" style="overflow-wrap:anywhere">
+    <header><small>{{ row.source }} · {{ row.created_at|east_africa_time }} EAT</small><strong>{{ row.label }}</strong></header>
+    <h2><a href="{{ url_for('newsroom.story',article_id=row.id) }}">{{ row.title }}</a></h2>
+    <details {% if row.label=='Needs review' %}open{% endif %}><summary style="cursor:pointer;margin-top:.75rem">Source text</summary>
+      <p style="white-space:pre-line">{{ row.text }}</p>
+    </details>
+    {% if row.facts %}
+      <h3>{{ row.facts.event }}</h3>
+      {% if row.facts.evidence %}<blockquote style="border-inline-start:3px solid var(--admin-accent);padding-inline-start:1rem;margin-inline:0">{{ row.facts.evidence }}</blockquote>{% endif %}
+      <dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.75rem">
+        {% for field in ['teams','players','coaches','competitions'] %}
+        <div><dt><strong>{{ field|capitalize }}</strong></dt><dd style="margin:0">{{ row.facts[field]|join(', ') or '—' }}</dd></div>
+        {% endfor %}
+      </dl>
+      <small>{{ row.model }} · {{ row.updated|east_africa_time }} EAT{% if row.reviewer %} · Reviewed by {{ row.reviewer }}{% endif %}</small>
+    {% elif row.label=='Failed' %}
+      <p>Could not verify the model response against this source. No facts were saved.</p>
+    {% endif %}
+    {% if row.label in ['Pending','Failed','Needs review'] %}
+    <form method="post" action="{{ url_for('sports.analyze_story',article_id=row.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="version" value="{{ row.version }}">
+      {% if row.label=='Needs review' %}
+        <input type="hidden" name="revision" value="{{ row.revision }}">
+        <button class="dashboard-primary" name="action" value="Approved">Approve analysis</button>
+        <button class="btn btn-light" name="action" value="Dismissed">Dismiss</button>
+      {% else %}
+        <button class="dashboard-primary" name="action" value="Analyze">{{ 'Retry' if row.label=='Failed' else 'Analyze story' }}</button>
+      {% endif %}
+    </form>
+    {% endif %}
+  </article>
+  {% else %}<p class="dashboard-panel">No eligible sports stories in this view.</p>{% endfor %}
+  {% if pages>1 %}
+  <nav class="dashboard-heading" aria-label="Analysis pages">
+    {% if page>1 %}<a href="{{ url_for('sports.analysis',state=selected,page=page-1) }}">← Previous</a>{% endif %}
+    <small>Page {{ page }} of {{ pages }}</small>
+    {% if page<pages %}<a href="{{ url_for('sports.analysis',state=selected,page=page+1) }}">Next →</a>{% endif %}
+  </nav>
+  {% endif %}
+</main>
+{% endblock %}

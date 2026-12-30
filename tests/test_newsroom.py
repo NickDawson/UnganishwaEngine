@@ -61,6 +61,48 @@ class NewsroomTests(unittest.TestCase):
         with self.room.db() as db:
             return dict(self.room.sql(db, 'SELECT * FROM newsroom_articles').fetchone())
 
+    def test_private_sports_analysis(self):
+        from requests import ConnectionError
+        path = '/admin/sports/analysis'
+        self.assertEqual(self.client.get(path).status_code, 302)
+        self.login()
+        with patch.object(self.room, 'current_user', return_value={'role':'editor'}):
+            self.assertEqual(self.client.get(path).status_code, 403)
+        story = self.seed()
+        url = path + '/' + story['id']
+        form = dict(version=story['version'], action='Analyze', csrf_token=self.token())
+        self.assertEqual(self.client.post(url, data=form).status_code, 409)
+        title = 'Simba SC face Azam FC tomorrow.'
+        with self.room.db() as db:
+            self.room.sql(db, "UPDATE newsroom_articles SET topic='Sports',title=?,status='published'", (title,))
+        self.assertEqual(self.client.post(url, data={}).status_code, 400)
+        with patch('sports_analysis.ollama_result', side_effect=ConnectionError):
+            self.assertIn('Check the local service', self.client.post(url, data=form, follow_redirects=True).text)
+        facts = dict(event='Match preview', teams=['Simba SC','Azam FC'], players=[],
+                     competitions=[], coaches=[], sentence=1)
+        with patch('sports_analysis.ollama_result', return_value=dict(facts, players=['Invented'])):
+            self.assertIn('No facts were saved', self.client.post(url, data=form, follow_redirects=True).text)
+        with patch('sports_analysis.ollama_result', return_value=facts.copy()):
+            page = self.client.post(url, data=form, follow_redirects=True)
+        soup = BeautifulSoup(page.text, 'html.parser')
+        self.assertEqual(soup.blockquote.get_text(), title)
+        form.update(action='Approved', revision=soup.select_one('[name=revision]')['value'])
+        self.assertEqual(self.client.post(url, data=form).status_code, 302)
+        self.assertEqual(self.client.post(url, data=form).status_code, 409)
+        with patch('sports_analysis.ollama_result', return_value=facts.copy()) as model:
+            runner = self.app.test_cli_runner()
+            result = runner.invoke(args=['sports-analyze'])
+            self.assertEqual(result.exit_code, 0, result.exception)
+            model.assert_not_called()
+            with self.room.db() as db:
+                self.room.sql(db, 'UPDATE newsroom_articles SET version=version+1')
+            self.assertNotIn('Match preview', self.client.get(path).text)
+            result = runner.invoke(args=['sports-analyze', '--limit', '1'])
+            self.assertEqual(result.exit_code, 0, result.exception)
+            model.assert_called_once()
+            self.assertIn('Needs review', result.output)
+        self.assertNotIn('Match preview', self.client.get('/').text)
+
     def test_sports_admin(self):
         overview, inbox = '/admin/sports', '/admin/sports/news'
         for path in (overview, inbox):

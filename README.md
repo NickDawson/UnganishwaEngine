@@ -434,3 +434,22 @@ The newsroom and public API share 14 primary categories with stable IDs and Engl
 - Staff can select multiple subcategories on a story after assigning its primary category. Existing country and category permissions apply. Edits are recorded in the story history. New articles and the existing `categorize-news --apply` workflow add subcategories automatically when explicit evidence is available. Previously assigned primary categories are retained.
 - `GET /api/v1/topics` exposes the tree in a new `categories` field alongside the legacy `topics` array. `GET /api/v1/articles?country=tanzania&topic=Business&subcategory=fintech` filters by a subcategory slug under the requested primary category.
 - The app installs and seeds the taxonomy tables at startup on the configured newsroom database. CMS label and visibility edits are retained across restarts.
+
+### Private sports analysis
+
+Admin → Sports Intelligence → AI analysis reads the current Sports articles, excluding rejected
+stories. Each draft uses only the headline and up to 3,500 characters of the source summary.
+Check names, event and quote before approval. A new newsroom version requires a fresh review.
+No analysis goes to public pages, predictions or social publishing.
+
+Start local Ollama on the app host with a locally installed model. Set
+`SPORTS_OLLAMA_MODEL` explicitly or the app uses `STUDIO_OLLAMA_MODEL`, then
+`NEWS_CATEGORY_MODEL`, then `qwen3.5:9b`. Use the same database configuration and
+virtual environment as Gunicorn. Restart the web service after deploying.
+
+Run a small batch with `python -m flask --app app sports-analyze --limit 2`.
+For automatic processing, supervise one separate process running
+`python -m flask --app app sports-analyze --watch`. It processes up to five pending
+stories per pass, newest first, and waits five minutes between passes. Use
+`--limit N` to adjust the batch size (1–100). If Ollama is unreachable the batch
+stops and pending stories remain available. Invalid outputs go to Failed for manual retry.

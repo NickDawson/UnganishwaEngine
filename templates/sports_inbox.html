@@ -29,6 +29,7 @@
       <li>
         <div><a href="{{ url_for('newsroom.story',article_id=row.id) }}">{{ row.title }}</a><br>
           <small>{{ row.source }} · {{ countries[row.country].name if row.country in countries else row.country }} · {{ row.created_at|east_africa_time }}</small>
+          {% if row.status != 'rejected' %} · <a href="{{ url_for('sports.analysis',article=row.id) }}">AI analysis</a>{% endif %}
         </div>
         <div>{{ tags[row.id]|join(', ') or 'Unclassified' }}<br><small>{{ row.status|replace('_',' ')|capitalize }}</small></div>
       </li>

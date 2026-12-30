@@ -1,6 +1,7 @@
-"""Read-only views over the newsroom's Sports topic."""
+"""Admin views over the newsroom sports topic."""
 from datetime import date, datetime, timedelta, timezone
 
+from sports_analysis import register_analysis
 from flask import Blueprint, abort, render_template, request
 
 BASE = " FROM newsroom_articles a WHERE a.topic='Sports'"
@@ -87,4 +88,5 @@ def register_sports(app, room, zone):
         return render_template('sports_inbox.html', countries=room.countries, rows=rows, tags=tags,
                                sports=sports, sources=sources, filters=filters, total=total, page=page, pages=pages)
 
+    register_analysis(app, bp, room)
     app.register_blueprint(bp)
