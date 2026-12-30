@@ -255,7 +255,7 @@ def register_fixtures(app, bp, room, zone, preview):
                 try:
                     click.echo(run_daily())
                 except Exception:
-                    app.logger.exception('Could not check saved fixtures for the daily PDF.')
+                    app.logger.exception('Could not check saved fixtures for the daily image.')
                 time.sleep(60)
                 continue
             current = day.date() if day else datetime.now(zone).date()

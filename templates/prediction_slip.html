@@ -4,7 +4,7 @@
 <main class="admin-dashboard sports-admin">
   <header class="dashboard-heading"><h1>Prediction slip · {{ record.day }}</h1>
     <a href="{{ url_for('sports.predictions',day=record.day) }}">All predictions</a>
-    <a class="dashboard-primary" href="{{ url_for('sports.slip',key=record.id,format='pdf') }}">Download PDF</a>
+    <a class="dashboard-primary" href="{{ url_for('sports.slip',key=record.id,format='png') }}">Download image</a>
   </header>
   <section class="dashboard-panel">
     <header><h2>{{ picks|length }} {{ 'selection' if picks|length==1 else 'selections' }}</h2><small>{{ record.model }} · {{ record.author }} · Saved {{ record.created|east_africa_time }} EAT</small></header>
@@ -23,7 +23,7 @@
         </tbody>
       </table>
     </div>
-    <p>Selections and prices are locked. <a href="{{ url_for('sports.fixtures',day=record.day) }}">Sync this date</a> to update results, then download the PDF again. Only FT is graded. Review means the fixture changed or needs verification.</p>
+    <p>Selections and prices are locked. <a href="{{ url_for('sports.fixtures',day=record.day) }}">Sync this date</a> to update results, then download the image again. Only FT is graded. Review means the fixture changed or needs verification.</p>
   </section>
 </main>
 {% endblock %}

@@ -113,10 +113,10 @@ def register_predictions(bp, room, zone):
                 [p['id'] for p in picks])}
         for p in picks:
             p['status'],p['score'] = grade(p,results.get(p['id']))
-        if request.args.get('format')=='pdf':
-            from prediction_pdf import render_slip
-            response = send_file(render_slip(record,picks,zone),mimetype='application/pdf',as_attachment=True,
-                                 download_name=f"Unganishwa-{record['day']}-{key[:6]}.pdf")
+        if request.args.get('format')=='png':
+            from prediction_image import render_slip
+            response = send_file(render_slip(record,picks,zone),mimetype='image/png',as_attachment=True,
+                                 download_name=f"Unganishwa-{record['day']}-{key[:6]}.png")
             response.headers['Cache-Control']='private, no-store'
             return response
         return render_template('prediction_slip.html',record=record,picks=picks)

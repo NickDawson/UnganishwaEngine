@@ -4,7 +4,7 @@
 <main class="admin-dashboard sports-admin">
   <header class="dashboard-heading">
     <h1>Predictions</h1>
-    <a class="dashboard-primary" href="{{ url_for('sports.daily') }}">Daily PDFs →</a>
+    <a class="dashboard-primary" href="{{ url_for('sports.daily') }}">Daily images →</a>
     <a href="{{ url_for('sports.fixtures',day=day) }}">Fixtures →</a>
     <a href="{{ url_for('sports.odds',day=day) }}">Market Odds →</a>
   </header>
@@ -31,7 +31,7 @@
     <ul class="dashboard-items">
       {% for row in saved+recent %}
       <li><a href="{{ url_for('sports.slip',key=row.id) }}">{{ row.day }} · {{ row.created|east_africa_time }} EAT · {{ row.id[:6] }}</a>
-        <a href="{{ url_for('sports.slip',key=row.id,format='pdf') }}">Download PDF</a></li>
+        <a href="{{ url_for('sports.slip',key=row.id,format='png') }}">Download image</a></li>
       {% endfor %}
     </ul>
   </section>

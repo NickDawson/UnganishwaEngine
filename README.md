@@ -536,12 +536,12 @@ participants require a fresh snapshot. Market availability depends on the provid
 Only decimal full-time 1X2, total goals lines, both teams to score and double chance
 are displayed. No live odds or model probabilities are published.
 
-### Predictions and private PDF slips
+### Predictions and private PNG slips
 
 Install requirements (including ReportLab) in the web service virtual environment.
 Restart the web app to initialise the slip table. Use Sports Intelligence → Predictions.
 Load previous match dates using Fixtures & live scores or the existing sports-fixtures
-CLI. The model reads stored data only. Calculation and PDF export make no API calls.
+CLI. The model reads stored data only. Calculation and PNG export make no API calls.
 
 Poisson v1 uses regulation FT scores in the same competition over the preceding
 365 days. Minimums are 10 completed fixtures, 3 for each team, and positive league
@@ -560,11 +560,11 @@ The gap is in percentage points. Totals use only 2.5 goals to avoid push ambigui
 Choose one outcome per match, then save 1–50 selections before kickoff. Reload the
 preview if a price or fixture changes. Saved slips retain their original probabilities,
 market data and selection. Select the original match day to retrieve older slips.
-Sync that date's fixtures after full time to update grading before re-exporting a PDF.
+Sync that date's fixtures after full time to update grading before re-exporting a PNG.
 Changed identities or kickoffs, missing records and nonstandard endings require review.
 A slip is an admin report only. It does not place a bet or publish predictions.
 
-### Historical import and daily prediction PDFs
+### Historical import and daily prediction PNG images
 
 Run **one** existing `python -m flask --app app sports-fixtures --watch` process under
 a supervisor. Restart it and Gunicorn after deployment. The worker checks automation
@@ -572,18 +572,18 @@ after each fixture cycle (default 20 minutes). No browser session is required.
 If disconnected it checks cached schedules only. To run a single scheduled pass on
 already synced fixtures, use `python -m flask --app app sports-daily`.
 
-Sports Intelligence → Daily PDFs shows the last automation check, import attempts,
-FT count and private archive. Defaults are 07:00 EAT, six 1X2 picks and five historical
+The Daily images page at `/admin/sports/daily` shows the last automation check, import attempts,
+FT count and private archive. Defaults are 07:00 EAT, six score predictions and five historical
 date attempts per UTC day. The first eligible pass at or after the configured time
-saves one pre-match PDF. Generate now bypasses the schedule using the local database.
-Saving locks the day's original, even if settings change. Results PDF grades the same
-picks against the latest stored scores at download. Original PDF is stored privately
+saves one pre-match PNG. Generate now bypasses the schedule using the local database.
+Saving locks the day's original, even if settings change. Results PNG grades the same
+picks against the latest stored scores at download. Original PNG is stored privately
 in the newsroom database, not in the static directory. No messages are sent.
 
 History uses the configured competition filter, shared football quota and existing
 date sync, working backwards up to 365 days. A date synced after 03:00 EAT the following
 day is treated as collected. Failed dates can be retried the next UTC day. Set history
-requests to zero to pause imports independently of daily PDF creation. A new installation
+requests to zero to pause imports independently of daily PNG creation. A new installation
 may need several days of permitted data to meet the model thresholds. No qualifying
 fixtures means no slip and an automatic retry on the next cycle that day.
 

@@ -94,7 +94,7 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
             day = local.date().isoformat()
             cfg = config(db)
             if room.postgres:
-                # Keep the fixture snapshot stable until the slip and PDF commit.
+                # Keep the fixture snapshot stable until the slip and image commit.
                 sql(db,'SELECT pg_advisory_xact_lock(916703)')
             old = sql(db,'SELECT slip_id FROM daily_reports WHERE day=?',(day,)).fetchone()
             if old and old['slip_id']:
@@ -108,7 +108,7 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
                 key = secrets.token_hex(12)
                 record = dict(id=key,day=day,created=now.isoformat(),model=MODEL)
                 pending = [dict(p,status='Pending',score='—') for p in picks]
-                from prediction_pdf import render_slip
+                from prediction_image import render_slip
                 document = render_slip(record,pending,zone).getvalue()
                 finished = datetime.now(timezone.utc)
                 if finished.astimezone(zone).date()!=local.date() or picks[0]['kickoff']<=finished.isoformat():
@@ -189,8 +189,8 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
                         try:
                             generate()
                         except Exception:
-                            app.logger.exception('Daily PDF failed for %s', day)
-                            flash('PDF unavailable. Showing saved match data.', 'score-error')
+                            app.logger.exception('Daily image failed for %s', day)
+                            flash('Image unavailable. Showing saved match data.', 'score-error')
             except sync_error as exc:
                 if batch:
                     if str(exc).startswith('No supported markets'):
@@ -215,7 +215,7 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
             games, _ = preview(db,day,None,now)
             upcoming = {g['id'] for g in games}
             if key:
-                # Keep the archived PDF immutable while showing refreshed upcoming games.
+                # Keep the archived image immutable while showing refreshed upcoming games.
                 live = select_picks(games,len(games))
                 refreshed = {p['id'] for p in live}
                 picks = [p for p in picks if p['id'] not in refreshed] + live
@@ -246,14 +246,14 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
             pick['upcoming'] = pick['id'] in upcoming
         for pick in picks + pending:
             pick['time'] = datetime.fromisoformat(pick['kickoff']).astimezone(zone).strftime('%H:%M')
-        if request.args.get('format') == 'pdf':
-            from prediction_pdf import render_slip
+        if request.args.get('format') == 'png':
+            from prediction_image import render_slip
             current = [dict(p,status='Pending',score='—') for p in picks if p['upcoming']]
             if not current:
                 abort(404)
             record = dict(id='preview', day=day, created=now.isoformat(), model=MODEL)
-            response = send_file(render_slip(record,current,zone), mimetype='application/pdf',
-                                 as_attachment=True, download_name=f'Upcoming-{day}.pdf')
+            response = send_file(render_slip(record,current,zone), mimetype='image/png',
+                                 as_attachment=True, download_name=f'Upcoming-{day}.png')
             response.headers['Cache-Control'] = 'private, no-store'
             return response
         return render_template('sports_scores.html',day=day,picks=picks,key=key,
@@ -304,14 +304,21 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
                                archive=archive,results=results,pages=pages,page=page,
                                connected=bool(get_key()),last_run=cfg['last_run'])
 
-    @bp.get('/daily/<key>/original.pdf')
+    @bp.get('/daily/<key>/original.png')
     def original(key):
         with room.db() as db:
             row = sql(db,'SELECT day,document FROM daily_reports WHERE slip_id=?',(key,)).fetchone()
         if not row:
             abort(404)
-        response = send_file(BytesIO(bytes(row['document'])),mimetype='application/pdf',as_attachment=True,
-                             download_name=f"Unganishwa-daily-{row['day']}.pdf")
+        document = BytesIO(bytes(row['document']))
+        if document.getvalue().startswith(b'%PDF'):
+            # Rebuild legacy downloads from their frozen picks without altering the archive.
+            from prediction_image import render_slip
+            with room.db() as db:
+                slip = sql(db,'SELECT * FROM prediction_slips WHERE id=?',(key,)).fetchone()
+            document = render_slip(slip,json.loads(slip['picks']),zone)
+        response = send_file(document,mimetype='image/png',as_attachment=True,
+                             download_name=f"Unganishwa-daily-{row['day']}.png")
         response.headers['Cache-Control']='private, no-store'
         return response
 

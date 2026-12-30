@@ -1,9 +1,9 @@
 {% extends 'admin_base.html' %}
-{% block title %}Daily PDFs{% endblock %}
+{% block title %}Daily images{% endblock %}
 {% block content %}
 <main class="admin-dashboard sports-admin">
   <header class="dashboard-heading">
-    <h1>Daily PDFs</h1>
+    <h1>Daily images</h1>
     <a href="{{ url_for('sports.predictions') }}">Manual predictions →</a>
   </header>
   <section class="dashboard-panel">
@@ -13,12 +13,12 @@
     {% endif %}
     {% if current and current.slip_id %}
     <div class="sports-link">
-      <a class="dashboard-primary" href="{{ url_for('sports.original',key=current.slip_id) }}">Download original PDF</a>
+      <a class="dashboard-primary" href="{{ url_for('sports.original',key=current.slip_id) }}">Download original image</a>
       <a href="{{ url_for('sports.slip',key=current.slip_id) }}">View selections</a>
-      <a href="{{ url_for('sports.slip',key=current.slip_id,format='pdf') }}">PDF with latest results</a>
+      <a href="{{ url_for('sports.slip',key=current.slip_id,format='png') }}">Image with latest results</a>
     </div>
     {% else %}
-    <p>{% if cfg.enabled %}The first worker pass at or after <strong>{{ cfg.run_at }} EAT</strong> saves up to {{ cfg.pick_limit }} picks. If no matches qualify, the worker retries later today.{% else %}Automatic PDF generation is paused.{% endif %}</p>
+    <p>{% if cfg.enabled %}The first worker pass at or after <strong>{{ cfg.run_at }} EAT</strong> saves up to {{ cfg.pick_limit }} picks. If no matches qualify, the worker retries later today.{% else %}Automatic image generation is paused.{% endif %}</p>
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="dashboard-primary" name="action" value="generate">Generate now</button>
@@ -32,7 +32,7 @@
     <form method="post" class="dashboard-panel">
       <header><h2>Automation settings</h2></header>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label><input type="checkbox" name="enabled" {% if cfg.enabled %}checked{% endif %}> Generate one PDF per day</label>
+      <label><input type="checkbox" name="enabled" {% if cfg.enabled %}checked{% endif %}> Generate one image per day</label>
       <div class="sports-link">
         <label>Start time (EAT)<input class="form-control" type="time" name="run_at" required value="{{ cfg.run_at }}"></label>
         <label>Maximum picks<input class="form-control" type="number" min="1" max="50" required name="pick_limit" value="{{ cfg.pick_limit }}"></label>
@@ -61,10 +61,10 @@
       <li style="flex-wrap:wrap">
         <a href="{{ url_for('sports.slip',key=row.slip_id) }}"><strong>{{ row.day }}</strong></a>
         <span>{{ row.message }}</span>
-        <a href="{{ url_for('sports.original',key=row.slip_id) }}">Original PDF</a>
-        <a href="{{ url_for('sports.slip',key=row.slip_id,format='pdf') }}">Results PDF</a>
+        <a href="{{ url_for('sports.original',key=row.slip_id) }}">Original image</a>
+        <a href="{{ url_for('sports.slip',key=row.slip_id,format='png') }}">Results image</a>
       </li>
-      {% else %}<li>Daily PDFs will appear here after the first successful run.</li>{% endfor %}
+      {% else %}<li>Daily images will appear here after the first successful run.</li>{% endfor %}
     </ul>
     {% if pages>1 %}<nav class="dashboard-heading">
       {% if page>1 %}<a href="{{ url_for('sports.daily',page=page-1) }}">← Previous</a>{% endif %}

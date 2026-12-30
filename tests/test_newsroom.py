@@ -278,7 +278,7 @@ class NewsroomTests(unittest.TestCase):
             self.assertEqual(self.client.get('/admin/sports/scores').status_code,403)
         self.assertEqual(self.client.post(path,data={}).status_code,400)
         self.assertEqual(self.client.post(path,data=dict(form,market='invalid')).status_code,400)
-        self.assertIn('Daily PDFs',self.client.post(path,data=form,follow_redirects=True).text)
+        self.assertIn('Daily images',self.client.post(path,data=form,follow_redirects=True).text)
         zone = self.module.EAST_AFRICA_TIME
         now = datetime.now(zone).replace(hour=6,minute=40,second=0,microsecond=0)
         day = now.date().isoformat()
@@ -329,7 +329,7 @@ class NewsroomTests(unittest.TestCase):
                 self.assertIn('Market estimate',page.text)
                 self.assertIn('Most likely result',page.text)
                 self.assertIn('Double chance',page.text)
-                self.assertTrue(self.client.get(scores+'?format=pdf').data.startswith(b'%PDF'))
+                self.assertTrue(self.client.get(scores+'?format=png').data.startswith(b'\x89PNG\r\n\x1a\n'))
             get.reset_mock()
             page = self.client.post(scores,data=dict(csrf_token=self.token()),follow_redirects=True)
             self.assertIn('2–0',page.text)
@@ -346,11 +346,11 @@ class NewsroomTests(unittest.TestCase):
             self.assertIn('Score Prediction',page)
             self.assertIn('2–0',page)
             self.assertNotIn('Market Odds',page)
-            self.assertIn('Download PDF',page)
+            self.assertIn('Download image',page)
             self.assertIn('Already saved',runner.invoke(args=['sports-daily']).output)
             self.assertEqual(get.call_count,6)
             self.assertEqual(self.client.post(path,data=dict(form,action='generate')).status_code,303)
-            self.assertIn('Download original PDF',self.client.get(path).text)
+            self.assertIn('Download original image',self.client.get(path).text)
         with self.room.db() as db:
             records=self.room.sql(db,'SELECT * FROM prediction_slips').fetchall()
             self.assertEqual(len(records),1)
@@ -359,16 +359,16 @@ class NewsroomTests(unittest.TestCase):
             self.assertTrue(all(p['code']=='score' and p['kickoff']>records[0]['created'] for p in picks))
             key=records[0]['id']
             self.room.sql(db,"UPDATE football_fixtures SET code='FT',home_goals=1,away_goals=1 WHERE day=?",(day,))
-        original=f'{path}/{key}/original.pdf'
-        pdf=self.client.get(original)
-        self.assertTrue(pdf.data.startswith(b'%PDF'))
-        self.assertIn('no-store',pdf.headers['Cache-Control'])
+        original=f'{path}/{key}/original.png'
+        png=self.client.get(original)
+        self.assertTrue(png.data.startswith(b'\x89PNG\r\n\x1a\n'))
+        self.assertIn('no-store',png.headers['Cache-Control'])
         self.assertEqual(self.app.test_client().get(original).status_code,302)
         with patch.object(self.room,'current_user',return_value={'role':'editor'}):
             self.assertEqual(self.client.get(original).status_code,403)
-        results=self.client.get('/admin/sports/predictions/slips/'+key+'?format=pdf')
-        self.assertNotEqual(results.data,pdf.data)
-        self.assertEqual(self.client.get(original).data,pdf.data)
+        results=self.client.get('/admin/sports/predictions/slips/'+key+'?format=png')
+        self.assertNotEqual(results.data,png.data)
+        self.assertEqual(self.client.get(original).data,png.data)
 
     @patch.dict(os.environ, API_FOOTBALL_KEY='test-only',FOOTBALL_DAILY_LIMIT='1')
     @patch('sports_fixtures.requests.get')
@@ -385,7 +385,7 @@ class NewsroomTests(unittest.TestCase):
         page=self.client.get(path)
         self.assertIn('No upcoming fixtures',page.text)
         self.assertIn('daily request limit',page.text)
-        self.assertNotIn('Download original PDF',page.text)
+        self.assertNotIn('Download original image',page.text)
 
     def test_prediction_slips(self):
         import json
@@ -428,7 +428,7 @@ class NewsroomTests(unittest.TestCase):
         saved=self.client.post(path,data=form)
         self.assertEqual(saved.status_code,303)
         self.assertIn('Pending',self.client.get(saved.location).text)
-        self.assertIn('Download PDF',self.client.get(path).text)
+        self.assertIn('Download image',self.client.get(path).text)
         with self.room.db() as db:
             self.room.sql(db,"DELETE FROM football_odds")
             self.room.sql(db,"UPDATE football_fixtures SET code='FT',home_goals=2,away_goals=1 WHERE id='next'")
@@ -436,11 +436,11 @@ class NewsroomTests(unittest.TestCase):
         summary=self.client.get(saved.location)
         self.assertIn('Hit',summary.text)
         self.assertIn('1.90',summary.text)
-        pdf=saved.location+'?format=pdf'
-        self.assertTrue(self.client.get(pdf).data.startswith(b'%PDF'))
-        self.assertEqual(self.app.test_client().get(pdf).status_code,302)
+        png=saved.location+'?format=png'
+        self.assertTrue(self.client.get(png).data.startswith(b'\x89PNG\r\n\x1a\n'))
+        self.assertEqual(self.app.test_client().get(png).status_code,302)
         with patch.object(self.room,'current_user',return_value={'role':'editor'}):
-            self.assertEqual(self.client.get(pdf).status_code,403)
+            self.assertEqual(self.client.get(png).status_code,403)
 
     def test_sports_directory(self):
         root = '/admin/sports'

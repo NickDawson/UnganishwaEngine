@@ -4,7 +4,7 @@
 <main class="admin-dashboard sports-admin">
   <header class="dashboard-heading">
     <h1>Score Prediction</h1>
-    {% if key %}<a class="dashboard-primary" href="{{ url_for('sports.original',key=key) }}">Download PDF</a>{% endif %}
+    {% if key %}<a class="dashboard-primary" href="{{ url_for('sports.original',key=key) }}">Download image</a>{% endif %}
   </header>
   <section class="dashboard-panel">
     <form method="get" class="d-flex gap-2 align-items-center">
@@ -12,7 +12,7 @@
       <button class="dashboard-primary">Show</button>
     </form>
     {% if picks|selectattr('upcoming')|list %}
-    <p><a href="{{ url_for('sports.scores',day=day,format='pdf') }}">Download PDF · Current upcoming predictions</a></p>
+    <p><a href="{{ url_for('sports.scores',day=day,format='png') }}">Download image · Current upcoming predictions</a></p>
     {% endif %}
     {% if pending and connected %}
     <button hidden type="button" id="estimate-all" class="dashboard-primary">Estimate all remaining matches ({{ pending|length }})</button>
@@ -20,7 +20,7 @@
     <p role="status" id="estimate-status"></p>
     <script defer src="{{ url_for('static',filename='humdash/score-batch.js') }}"></script>
     {% endif %}
-    {% if picks %}<p><small>Full-time estimates · Not guaranteed. The daily PDF is a saved snapshot.</small></p>{% endif %}
+    {% if picks %}<p><small>Full-time estimates · Not guaranteed. The daily image is a saved snapshot.</small></p>{% endif %}
     {% for message in get_flashed_messages(category_filter=['score-error']) %}
     <p role="alert">{{ message }}</p>
     {% endfor %}
