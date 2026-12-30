@@ -306,9 +306,14 @@ class NewsroomTests(unittest.TestCase):
 
         get.side_effect=reply
         runner=self.app.test_cli_runner()
-        result=runner.invoke(args=['sports-fixtures','--day',day])
-        self.assertEqual(result.exit_code,0,result.exception)
         with patch('sports_daily.datetime',Clock):
+            scores = '/admin/sports/scores'
+            self.assertIn('Load predictions',self.client.get(scores).text)
+            self.assertEqual(get.call_count,0)
+            self.assertEqual(self.client.post(scores).status_code,400)
+            page = self.client.post(scores,data=dict(csrf_token=self.token()),follow_redirects=True)
+            self.assertIn('2–0',page.text)
+            self.assertEqual(get.call_count,6)
             result=runner.invoke(args=['sports-daily'])
             self.assertEqual(result.exit_code,0,result.exception)
             self.assertIn('Waiting for schedule',result.output)

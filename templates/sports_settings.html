@@ -4,7 +4,7 @@
 <main class="admin-dashboard sports-admin" style="max-width:54rem">
   <header class="dashboard-heading">
     <h1>Sports settings</h1>
-    <a href="{{ url_for('sports.fixtures') }}">Fixtures &amp; live scores →</a>
+    <a href="{{ url_for('sports.scores') }}">Score Prediction →</a>
   </header>
   {% for category, message in get_flashed_messages(with_categories=true,category_filter=['sports-ok','sports-error']) %}
     <p class="dashboard-panel" role="{{ 'alert' if category=='sports-error' else 'status' }}">{{ message }}</p>

@@ -5,9 +5,9 @@ import json
 import secrets
 
 import click
-from flask import abort, redirect, render_template, request, send_file, url_for
+from flask import abort, flash, redirect, render_template, request, send_file, url_for
 
-from prediction_engine import exact_score, MODEL
+from prediction_engine import exact_score, MODEL, MIN_LEAGUE, MIN_TEAM
 
 
 def select_picks(games, limit):
@@ -84,7 +84,7 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
                 sql(db,'UPDATE history_attempts SET message=? WHERE utc_day=? AND target=?',
                     (message,utc_day,stamp))
             if failed:
-                break
+                return message
 
     def generate(force=False):
         from prediction_pdf import render_slip
@@ -142,7 +142,7 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
         """Run the scheduled history and prediction pass once using saved fixtures."""
         click.echo(run())
 
-    @bp.get('/scores')
+    @bp.route('/scores', methods=['GET','POST'])
     def scores():
         now = datetime.now(timezone.utc)
         today = now.astimezone(zone).date().isoformat()
@@ -150,7 +150,29 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
             day = date.fromisoformat(request.args.get('day', today)).isoformat()
         except ValueError:
             abort(400)
+        connected = bool(get_key())
+        if request.method == 'POST':
+            if not connected:
+                return redirect(url_for('sports.settings'), code=303)
+            if day < today:
+                abort(400)
+            try:
+                count = sync(date.fromisoformat(day))
+                if count:
+                    with room.db() as db:
+                        limit = config(db)['history_limit']
+                    error = history(now, limit)
+                    if error:
+                        flash(error, 'score-error')
+                    if day == today:
+                        generate()
+            except sync_error as exc:
+                flash(str(exc), 'score-error')
+            return redirect(url_for('sports.scores', day=day), code=303)
+
         games = []
+        paused = False
+        reason = None
         with room.db() as db:
             row = sql(db, """SELECT p.id,p.picks FROM daily_reports d
                 JOIN prediction_slips p ON p.id=d.slip_id WHERE d.day=?""", (day,)).fetchone()
@@ -158,11 +180,29 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key):
             key = row['id'] if picks and picks[0]['code']=='score' else None
             if not key:
                 games, _ = preview(db,day,None,now)
-                picks = select_picks(games,config(db)['pick_limit'])
+                cfg = config(db)
+                picks = select_picks(games,cfg['pick_limit'])
+                if not picks:
+                    if day < today:
+                        reason = 'No score predictions were saved for this date.'
+                    elif games:
+                        reason = (f'Waiting for results from {MIN_LEAGUE} league matches, including '
+                                  f'{MIN_TEAM} per team, with goals recorded for both sides.')
+                        paused = not cfg['history_limit']
+                        if paused:
+                            reason = 'Historical results import is disabled.'
+                    elif not sql(db,'SELECT 1 FROM football_sync WHERE day=?',(day,)).fetchone():
+                        reason = 'Fixtures have not been loaded for this date.'
+                    elif sql(db,'''SELECT 1 FROM football_fixtures f JOIN football_sync s
+                            ON s.day=f.day AND s.updated=f.updated WHERE f.day=?''',(day,)).fetchone():
+                        reason = 'No matches left to predict for this date. Try another date.'
+                    else:
+                        reason = 'No fixtures found in the selected leagues. Try another date.'
         for pick in picks:
             pick['time'] = datetime.fromisoformat(pick['kickoff']).astimezone(zone).strftime('%H:%M')
         return render_template('sports_scores.html',day=day,picks=picks,key=key,
-                               insufficient=not picks and bool(games), connected=bool(get_key()))
+                               reason=reason, connected=connected, can_sync=day>=today,
+                               paused=paused)
 
     @bp.route('/daily',methods=['GET','POST'])
     def daily():

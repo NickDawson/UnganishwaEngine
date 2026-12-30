@@ -11,6 +11,9 @@
       <input type="date" name="day" value="{{ day }}" required aria-label="Match date" class="form-control w-auto">
       <button class="dashboard-primary">Show</button>
     </form>
+    {% for message in get_flashed_messages(category_filter=['score-error']) %}
+    <p role="alert">{{ message }}</p>
+    {% endfor %}
     {% for match in picks %}
     <article class="score-match">
       <small>{{ match.time }} EAT · {{ match.league }}</small>
@@ -19,8 +22,20 @@
       <span>{{ match.away_name }}</span>
     </article>
     {% else %}
-    <p>{% if insufficient %}Not enough previous results to predict these matches yet.{% else %}No score predictions available for this date.{% endif %}</p>
-    {% if not connected %}<a href="{{ url_for('sports.settings') }}">Connect API-Football</a>{% endif %}
+    <p>{{ reason }}</p>
+    {% if can_sync %}
+      {% if not connected %}
+        <a href="{{ url_for('sports.settings') }}">Connect API-Football</a>
+      {% elif paused %}
+        <a href="{{ url_for('sports.daily') }}">Enable history imports</a>
+      {% else %}
+        <form method="post" action="{{ url_for('sports.scores', day=day) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="dashboard-primary">Load predictions</button>
+        </form>
+        <a href="{{ url_for('sports.settings') }}">Check API connection</a>
+      {% endif %}
+    {% endif %}
     {% endfor %}
   </section>
 </main>
