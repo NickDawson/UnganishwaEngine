@@ -2,7 +2,6 @@
 from datetime import date, datetime, timedelta
 from io import BytesIO
 import secrets
-import pycountry
 from urllib.parse import urlsplit
 
 from visitor_geo import visitor_country
@@ -93,7 +92,12 @@ def register_ads(app, get_db, execute, countries, zone, public_page):
                    FROM ad_campaigns a LEFT JOIN ad_click_countries c ON c.campaign_id=a.id
                    ORDER BY starts DESC, name, a.id, c.clicks DESC, c.country_code""").fetchall()
         day = today()
-        names = {country.alpha_2: country.name for country in pycountry.countries}
+        try:
+            import pycountry
+        except ImportError:
+            names = {}
+        else:
+            names = {country.alpha_2: country.name for country in pycountry.countries}
         names.update({item['code']: item['name'] for item in countries.values()})
         campaigns = []
         for row in rows:
