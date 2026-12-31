@@ -163,11 +163,22 @@ def international_leagues(key):
             and re.fullmatch(r'soccer_[a-z0-9_]+', sport['key'])}
 
 
-def international_events(key, sport, day, zone, now):
-    events = market_page(key, sport, int(time.monotonic() // 300))
+@lru_cache(maxsize=8)
+def schedule_leagues(key, bucket):
+    return international_leagues(key)
+
+
+def international_events(key, sport, day, zone, now, schedule=False):
+    if schedule:
+        midnight = datetime.combine(day, datetime.min.time(), zone).astimezone(timezone.utc)
+        events = read('odds', key, '/' + sport + '/events',
+                      commenceTimeFrom=midnight.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                      commenceTimeTo=(midnight+timedelta(days=1, seconds=-1)).strftime('%Y-%m-%dT%H:%M:%SZ'))
+    else:
+        events = market_page(key, sport, int(time.monotonic() // 300))
     for event in events:
         start = datetime.fromisoformat(event['commence_time'].replace('Z', '+00:00'))
-        if start <= now or start.astimezone(zone).date() != day:
+        if (not schedule and start <= now) or start.astimezone(zone).date() != day:
             continue
         if event['sport_key'] != sport or not re.fullmatch('[a-zA-Z0-9-]+', event['id']):
             raise ValueError('Unexpected event')

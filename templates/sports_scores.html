@@ -21,6 +21,14 @@
       <section class="dashboard-panel">
         <h2>International leagues</h2>
         {% if odds_connected %}
+          <form id="all-leagues" action="{{ url_for('sports.scores',mode='schedule') }}" method="post"
+                data-day="{{ day }}" data-today="{{ today }}" data-results="{{ url_for('sports.scores') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="button" class="dashboard-primary">Load all leagues for selected date</button>
+            <p role="status" aria-live="polite"></p>
+            <small>Fixtures only · No odds credits used. Select Estimate for predictions.</small>
+          </form>
+          <script defer src="{{ url_for('static',filename='humdash/all-leagues.js') }}"></script>
           {% if leagues %}
           <label>Football league
             <select form="score-date" name="sport" class="form-select">
@@ -30,7 +38,7 @@
           <button form="score-date" formmethod="post" formaction="{{ url_for('sports.scores',mode='international') }}" name="csrf_token" value="{{ csrf_token() }}" class="dashboard-primary">Load matches &amp; predictions</button>
           <small>Uses up to two The Odds API credits per league request. Times are in EAT.</small>
           {% else %}
-          <button form="score-date" formmethod="post" formaction="{{ url_for('sports.scores',mode='leagues') }}" name="csrf_token" value="{{ csrf_token() }}" class="dashboard-primary">Browse international leagues</button>
+          <button form="score-date" formmethod="post" formaction="{{ url_for('sports.scores',mode='leagues') }}" name="csrf_token" value="{{ csrf_token() }}" class="dashboard-primary">Choose one league with odds</button>
           <small>Choose a league to add upcoming matches and odds for the selected date.</small>
           {% endif %}
         {% else %}
@@ -104,6 +112,7 @@
     {% else %}
     <p>{{ reason }}</p>
     {% endfor %}
+    {% if pending %}<h2>Upcoming matches · {{ pending|length }} awaiting predictions</h2>{% endif %}
     {% for match in pending %}
     <article class="score-match">
       <small>{{ match.time }} EAT · {{ match.league }} · Limited history</small>
@@ -117,6 +126,15 @@
       <span>{{ match.away_name }}</span>
     </article>
     {% endfor %}
+    {% if started %}
+    <h2>Kickoff time passed · {{ started|length }}</h2>
+    {% for match in started %}
+      <article class="score-match">
+        <small>{{ match.kickoff|east_africa_time('%H:%M') }} EAT · {{ match.league }}</small>
+        <span>{{ match.home_name }}</span><strong>vs</strong><span>{{ match.away_name }}</span>
+      </article>
+    {% endfor %}
+    {% endif %}
   </section>
 </main>
 {% endblock %}

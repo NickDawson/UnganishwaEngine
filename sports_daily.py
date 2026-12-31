@@ -154,6 +154,15 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
         leagues = {}
         odds_connected = bool(credentials('odds'))
         mode = request.args.get('mode')
+        if request.method == 'POST' and mode == 'schedule':
+            if day < today:
+                abort(400)
+            sport = request.form.get('sport')
+            try:
+                result = international(date.fromisoformat(day), sport, schedule=True)
+                return {'count': result} if sport else {'leagues': list(result)}
+            except sync_error as exc:
+                return {'error': str(exc)}, 503
         if request.method == 'POST' and mode in ('leagues','international'):
             if day < today:
                 abort(400)
@@ -233,6 +242,12 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
             key = row['id'] if picks and picks[0]['code']=='score' else None
             games, _ = preview(db,day,None,now)
             upcoming = {g['id'] for g in games}
+            started = sql(db, '''SELECT f.id,f.kickoff,c.name AS league,h.name AS home_name,a.name AS away_name
+                FROM football_fixtures f JOIN football_sync s ON s.day=f.day AND s.updated=f.updated
+                JOIN sports_entities c ON c.id=f.competition JOIN sports_entities h ON h.id=f.home
+                JOIN sports_entities a ON a.id=f.away
+                WHERE f.day=? AND f.kickoff<=? AND f.id LIKE 'od:%' ORDER BY f.kickoff''',
+                (day,now.isoformat())).fetchall()
             if key:
                 # Keep the archived image immutable while showing refreshed upcoming games.
                 live = select_picks(games,len(games))
@@ -259,6 +274,7 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
                     else:
                         reason = 'No fixtures found in the selected leagues. Try another date.'
         selected = {p['id'] for p in picks}
+        started = [g for g in started if g['id'] not in selected]
         pending = [g for g in games if g['id'] not in selected and 'home_rate' not in g['model']]
         for pick in picks:
             pick['options'] = match_options(pick)
@@ -276,7 +292,7 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
             response.headers['Cache-Control'] = 'private, no-store'
             return response
         return render_template('sports_scores.html',day=day,picks=picks,key=key,
-                               reason=reason, connected=connected, can_sync=day>=today,
+                               reason=reason, started=started, today=today, connected=connected, can_sync=day>=today,
                                paused=paused, pending=pending, api_football=bool(credentials()),
                                leagues=leagues, odds_connected=odds_connected, fd=bool(credentials('fd')))
 

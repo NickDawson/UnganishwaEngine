@@ -64,6 +64,30 @@ class NewsroomTests(unittest.TestCase):
         with self.room.db() as db:
             return dict(self.room.sql(db, 'SELECT * FROM newsroom_articles').fetchone())
 
+    @patch.dict(os.environ, API_FOOTBALL_KEY='', FOOTBALL_DATA_KEY='', ODDS_API_KEY='schedule-test')
+    @patch('sports_providers.requests.get')
+    def test_all_leagues_schedule(self, get):
+        self.login()
+        day = (datetime.now(timezone.utc)+timedelta(days=1)).date().isoformat()
+        form = dict(day=day,csrf_token=self.token())
+        path = '/admin/sports/scores?mode=schedule'
+        leagues = ['soccer_usa_mls','soccer_spain_la_liga']
+        get.return_value.status_code = 200
+        get.return_value.json.return_value = [dict(key=k,title=k,active=True) for k in leagues+['tennis_atp']]
+        self.assertEqual(self.client.post(path,data=form).json['leagues'],leagues)
+        for league in leagues + leagues[:1]:
+            event = dict(id='123',sport_key=league,home_team=league+' home',away_team=league+' away',
+                         commence_time=day+'T20:59:00Z')
+            get.return_value.json.return_value = [event,dict(event,id='456',commence_time=day+'T21:00:00Z')]
+            self.assertEqual(self.client.post(path,data=dict(form,sport=league)).json['count'],1)
+            self.assertTrue(get.call_args.args[0].endswith('/'+league+'/events'))
+        self.assertEqual(self.client.post(path,data=dict(form,sport='soccer_invalid')).status_code,503)
+        page = self.client.get('/admin/sports/scores?day='+day)
+        self.assertIn('all-leagues.js',page.text)
+        self.assertIn('23:59 EAT',page.text)
+        self.assertEqual(len(BeautifulSoup(page.text,'html.parser').select('article.score-match')),2)
+        self.assertFalse(any('/odds' in call.args[0] for call in get.call_args_list))
+
     @patch.dict(os.environ, API_FOOTBALL_KEY='', FOOTBALL_DATA_KEY='', ODDS_API_KEY='league-test')
     @patch('sports_providers.requests.get')
     def test_international_score_import(self, get):

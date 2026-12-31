@@ -216,18 +216,21 @@ def register_fixtures(app, bp, room, zone, preview):
             JOIN sports_entities h ON h.id=f.home JOIN sports_entities a ON a.id=f.away
             WHERE f.day=?""", (day,)).fetchall()
 
-    def international(day, sport):
+    def international(day, sport, schedule=False):
         token = get_key('odds')
         if not token:
             raise SyncError('Connect The Odds API in Sports settings.')
         try:
-            leagues = feeds.international_leagues(token)
+            leagues = (feeds.schedule_leagues(token, int(time.monotonic() // 600))
+                       if schedule else feeds.international_leagues(token))
             if not sport:
                 return leagues
             if sport not in leagues:
                 raise SyncError('Choose an active football league.')
             now = datetime.now(timezone.utc)
-            events = list(feeds.international_events(token, sport, day, zone, now))
+            events = list(feeds.international_events(token, sport, day, zone, now, schedule))
+            if schedule and not events:
+                return 0
             if not events:
                 raise SyncError(f'No upcoming games offered for {leagues[sport]} on {day} EAT.')
             stamp = now.isoformat()
@@ -249,12 +252,18 @@ def register_fixtures(app, bp, room, zone, preview):
                             teams[side] = dict(id=uid,name=name)
                         item = dict(sport=sport,teams=teams,goals=dict(home=None,away=None),
                             league=dict(id=sport,name=leagues[sport],country='International'),
-                            fixture=dict(id=event['id'],date=kickoff,status=dict(short='NS',long='Not started')))
+                            fixture=dict(id=event['id'],date=kickoff,status=(
+                                dict(short='NS',long='Not started') if kickoff > stamp
+                                else dict(short='UNK',long='Kickoff passed, status unconfirmed'))))
                         key = store(db,item,day,snapshot)
                         match = sql(db,'SELECT * FROM football_fixtures WHERE id=?',(key,)).fetchone()
+                    if schedule:
+                        continue
                     books = parse_odds(feeds.event_prices(event,match['id']),match['id'])
                     if books:
                         save_odds(sql,db,match,stamp,books)
+            if schedule:
+                return len(events)
             return f'{leagues[sport]} · {len(events)} upcoming matches on {day} EAT.'
         except feeds.FeedError as exc:
             raise SyncError(str(exc)) from None
