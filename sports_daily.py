@@ -22,7 +22,7 @@ def select_picks(games, limit):
     return sorted(picks[:limit], key=lambda p: p['kickoff'])
 
 
-def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load_odds, load_squad):
+def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load_odds, load_squad, credentials):
     sql = room.sql
 
     def lock(db):
@@ -258,7 +258,8 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
             return response
         return render_template('sports_scores.html',day=day,picks=picks,key=key,
                                reason=reason, connected=connected, can_sync=day>=today,
-                               paused=paused, pending=pending)
+                               paused=paused, pending=pending, api_football=bool(credentials()),
+                               odds_connected=bool(credentials('odds')), fd=bool(credentials('fd')))
 
     @bp.route('/daily',methods=['GET','POST'])
     def daily():

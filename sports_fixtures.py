@@ -7,7 +7,8 @@ import time
 
 import click
 import requests
-from flask import abort, flash, redirect, render_template, request, url_for
+import sports_providers as feeds
+from flask import abort, flash, has_request_context, redirect, render_template, request, url_for
 
 from sports_directory import clean, normalize
 from football_statistics import register_stats
@@ -85,8 +86,8 @@ def register_fixtures(app, bp, room, zone, preview):
         sql(db, 'CREATE TABLE IF NOT EXISTS football_usage (day TEXT PRIMARY KEY, calls INTEGER NOT NULL)')
         sql(db, 'CREATE TABLE IF NOT EXISTS football_sync (day TEXT PRIMARY KEY, updated TEXT NOT NULL)')
 
-    def entity(db, kind, item, region):
-        external = provider_id(item['id'])
+    def entity(db, kind, item, region, prefix=''):
+        external = prefix + provider_id(item['id'])
         mapped = sql(db, 'SELECT entity_id FROM football_ids WHERE kind=? AND external_id=?',
                      (kind,external)).fetchone()
         if mapped:
@@ -119,14 +120,19 @@ def register_fixtures(app, bp, room, zone, preview):
             raise ValueError('Wrong date')
         status = fixture['status']
         region = clean(league['country'])
-        competition = entity(db, 'competitions', league, region)
+        code = item.get('fd_code')
+        prefix = 'fd:' if code else ''
+        competition = entity(db, 'competitions', league, region, prefix)
         if normalize(region) in ('world','africa','europe') or normalize(league['name']) in INTERNATIONAL:
             region = 'Unverified'
-        home, away = [entity(db, 'teams', item['teams'][side], region) for side in ('home','away')]
+        home, away = [entity(db, 'teams', item['teams'][side], region, prefix) for side in ('home','away')]
         if home == away:
             raise ValueError('Duplicate team')
         for team in (home,away):
             sql(db, 'INSERT INTO sports_memberships VALUES (?,?) ON CONFLICT DO NOTHING', (team,competition))
+        fixture_id = provider_id(fixture['id'])
+        if code:
+            fixture_id = f'fd:{code}:{fixture_id}'
         numbers = [status.get('elapsed'), item['goals']['home'], item['goals']['away']]
         if any(v is not None and (type(v) is not int or not 0 <= v <= 999) for v in numbers):
             raise ValueError('Invalid match statistics')
@@ -137,7 +143,7 @@ def register_fixtures(app, bp, room, zone, preview):
             home=excluded.home,away=excluded.away,code=excluded.code,description=excluded.description,
             elapsed=excluded.elapsed,home_goals=excluded.home_goals,away_goals=excluded.away_goals,
             updated=excluded.updated WHERE football_fixtures.updated<=excluded.updated""",
-            (provider_id(fixture['id']), day.isoformat(), kickoff.astimezone(timezone.utc).isoformat(),
+            (fixture_id, day.isoformat(), kickoff.astimezone(timezone.utc).isoformat(),
              competition, home, away, clean(status['short'],12), clean(status['long']), *numbers, updated))
 
     get_key = register_settings(bp, room)
@@ -179,6 +185,8 @@ def register_fixtures(app, bp, room, zone, preview):
             raise SyncError('Unexpected football data. Previous data was retained.') from None
 
     def fetch(path, params):
+        if str(params.get('fixture','')).startswith('fd:'):
+            raise SyncError('This feature requires an API-Football fixture.')
         key = get_key()
         rows, stamp, pages = fetch_page(path,params,key)
         for page in range(2,pages+1):
@@ -193,13 +201,40 @@ def register_fixtures(app, bp, room, zone, preview):
 
     def sync(day, check_epl=False):
         params = {'date':day.isoformat(),'timezone':'Africa/Dar_es_Salaam'}
-        rows, updated = fetch('', params)
+        updated = datetime.now(timezone.utc).isoformat()
+        selected = []
+        errors = []
+        succeeded = False
+        fd_key = get_key('fd')
         try:
-            selected = [r for r in rows if included(r['league'])]
-            if check_epl and not any(str(r['league']['id']) == EPL_ID for r in selected):
-                season = day.year if day.month >= 7 else day.year - 1
-                extra, _ = fetch('', dict(params, league=EPL_ID, season=season))
-                selected.extend(r for r in extra if str(r['league']['id']) == EPL_ID)
+            if fd_key:
+                try:
+                    selected = feeds.fixtures(fd_key, day, zone)
+                    succeeded = True
+                except feeds.FeedError as exc:
+                    errors.append(str(exc))
+            covered = {feeds.LEAGUES[r['fd_code']][0] for r in selected}
+            if get_key() or not fd_key:
+                try:
+                    rows, _ = fetch('', params)
+                    primary = [r for r in rows if included(r['league'])
+                               and str(r['league']['id']) not in covered]
+                    if check_epl and EPL_ID not in covered and not any(
+                            str(r['league']['id']) == EPL_ID for r in primary):
+                        season = day.year if day.month >= 7 else day.year - 1
+                        extra, _ = fetch('', dict(params, league=EPL_ID, season=season))
+                        primary.extend(r for r in extra if str(r['league']['id']) == EPL_ID)
+                    selected.extend(primary)
+                    succeeded = True
+                except SyncError as exc:
+                    errors.append('API-Football: ' + str(exc))
+            if not succeeded or (errors and not selected):
+                raise SyncError(' '.join(errors))
+            if errors:
+                app.logger.warning('Partial fixture sync: %s', ' '.join(errors))
+                if has_request_context() and request.endpoint in ('sports.fixtures', 'sports.scores'):
+                    category = 'fixture-sync' if request.endpoint == 'sports.fixtures' else 'score-error'
+                    flash('Partial sync. ' + ' '.join(errors), category)
             with room.db() as db:
                 lock(db)
                 for row in selected:
@@ -207,14 +242,17 @@ def register_fixtures(app, bp, room, zone, preview):
                 sql(db, """INSERT INTO football_sync VALUES (?,?) ON CONFLICT(day)
                     DO UPDATE SET updated=excluded.updated WHERE football_sync.updated<=excluded.updated""",
                     (day.isoformat(),updated))
-            if check_epl and not any(str(r['league']['id']) == EPL_ID for r in selected):
-                flash(f'API-Football returned 0 EPL matches for {day} on both requests.', 'fixture-sync')
+            if check_epl and EPL_ID not in covered and not any(str(r['league']['id']) == EPL_ID for r in selected):
+                flash(f'0 EPL matches for {day} from connected providers.', 'fixture-sync')
             return len(selected)
         except (ValueError,KeyError,AttributeError,TypeError,OverflowError):
             raise SyncError('Unexpected football data. Previous data was retained.') from None
 
     load_squad = register_squads(room, fetch, SyncError)
-    run_daily = register_daily(app, bp, room, zone, preview, sync, SyncError, get_key, load_odds, load_squad)
+    def connected():
+        return bool(get_key('fd') or get_key())
+
+    run_daily = register_daily(app, bp, room, zone, preview, sync, SyncError, connected, load_odds, load_squad, get_key)
 
     @bp.route('/fixtures', methods=['GET','POST'])
     def fixtures():
@@ -251,12 +289,16 @@ def register_fixtures(app, bp, room, zone, preview):
                        WHERE f.day=? ORDER BY c.region,c.name,f.kickoff,f.id""", (day.isoformat(),)).fetchall()
         leagues = {r['competition']:r['region']+' · '+r['league'] for r in rows}
         epl_key = epl['entity_id'] if epl else None
-        leagues.pop(epl_key, None)
+        epl_keys = {r['competition'] for r in rows if r['id'].startswith('fd:PL:')}
+        if epl_key:
+            epl_keys.add(epl_key)
+        for league_key in epl_keys:
+            leagues.pop(league_key, None)
         leagues['epl'] = 'England · Premier League (EPL)'
-        if competition == epl_key:
+        if competition in epl_keys:
             competition = 'epl'
         if competition == 'epl':
-            rows = [r for r in rows if r['competition'] == epl_key]
+            rows = [r for r in rows if r['competition'] in epl_keys]
         elif competition:
             rows = [r for r in rows if r['competition']==competition]
         counts = {k:sum(group(r['code'])==k for r in rows) for k in GROUPS}
@@ -267,7 +309,7 @@ def register_fixtures(app, bp, room, zone, preview):
                                leagues=leagues, competition=competition, day=day.isoformat(), dates=dates,
                                today=today.isoformat(), snapshot=snapshot, used=usage['calls'] if usage else 0,
                                limit=positive('FOOTBALL_DAILY_LIMIT',90), error=error,
-                               configured=bool(get_key()))
+                               configured=connected(), fd=bool(get_key('fd')))
 
     @app.cli.command('sports-fixtures')
     @click.option('--day', type=click.DateTime(formats=['%Y-%m-%d']))
@@ -276,11 +318,11 @@ def register_fixtures(app, bp, room, zone, preview):
         """Import a day once or follow today's fixtures with a daily request budget."""
         if day and watch:
             raise click.UsageError('Use either --day or --watch.')
-        if not watch and not get_key():
-            raise click.ClickException('Connect API-Football in Sports Intelligence → Settings.')
+        if not watch and not connected():
+            raise click.ClickException('Connect API-Football or Football-Data.org in Sports settings.')
         previous = None
         while True:
-            if watch and not get_key():
+            if watch and not connected():
                 try:
                     click.echo(run_daily())
                 except Exception:

@@ -9,7 +9,8 @@
   <p role="status">{{ message }}</p>
   {% endfor %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-  {% if not configured %}<p class="dashboard-panel">API-Football is not connected. Open <a href="{{ url_for('sports.settings') }}">Sports settings</a> to enable sync. Cached fixtures remain available.</p>{% endif %}
+  {% if not configured %}<p class="dashboard-panel">Fixture sync is not connected. Open <a href="{{ url_for('sports.settings') }}">Sports settings</a> to enable sync. Cached fixtures remain available.</p>{% endif %}
+  <p><a href="{{ url_for('sports.settings') }}">Sports settings · Connect providers</a> · <a href="{{ url_for('sports.scores', day=day) }}">Score Prediction →</a></p>
   <section class="dashboard-panel">
     <header><h2>Football · {{ day }}</h2><small>East Africa time</small></header>
     <form class="sports-link" method="get">
@@ -22,9 +23,9 @@
         {% for key,label in leagues.items() %}<option value="{{ key }}" {% if competition==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select></label>
       <button class="dashboard-primary">Apply</button>
-      <button type="submit" id="fixture-sync" formmethod="post" name="csrf_token" value="{{ csrf_token() }}" class="dashboard-primary" {% if not configured or used >= limit %}disabled{% endif %}>Sync</button>
+      <button type="submit" id="fixture-sync" formmethod="post" name="csrf_token" value="{{ csrf_token() }}" class="dashboard-primary" {% if not configured or (not fd and used >= limit) %}disabled{% endif %}>Sync</button>
     </form>
-    <small id="fixture-usage">API-Football · {{ used }} / {{ limit }} local requests today (UTC). Sync uses one request. If EPL is selected and missing, Sync checks it directly with one extra request. Match status reflects the last sync.</small>
+    <small id="fixture-usage">API-Football · {{ used }} / {{ limit }} local requests today (UTC). {% if fd %}Football-Data.org connected · Scores may be delayed. Data provided by <a href="https://www.football-data.org/">football-data.org</a>.{% else %}Sync uses one request. If EPL is selected and missing, Sync checks it directly with one extra request.{% endif %} Match status reflects the last sync.</small>
   </section>
   <div id="fixture-results" aria-live="polite">
     <nav class="fixture-status" aria-label="Match status">
@@ -40,7 +41,7 @@
       <div class="fixture-row">
         <small>{{ match.kickoff|east_africa_time('%H:%M') }}</small>
         <a href="{{ url_for('sports.entity',kind='teams',key=match.home) }}">{{ match.home_name }}</a>
-        <div class="fixture-stats-link"><a href="{{ url_for('sports.statistics',key=match.id) }}"><strong>{% if match.home_goals != none and match.away_goals != none %}{{ match.home_goals }} – {{ match.away_goals }}{% else %}vs{% endif %}</strong><br><small>Stats →</small></a><br><a href="{{ url_for('sports.odds',day=day,fixture=match.id) }}"><small>Odds →</small></a></div>
+        <div class="fixture-stats-link"><strong>{% if match.home_goals != none and match.away_goals != none %}{{ match.home_goals }} – {{ match.away_goals }}{% else %}vs{% endif %}</strong><br>{% if not match.id.startswith('fd:') %}<a href="{{ url_for('sports.statistics',key=match.id) }}"><small>Stats →</small></a><br>{% endif %}<a href="{{ url_for('sports.odds',day=day,fixture=match.id) }}"><small>Odds →</small></a></div>
         <a href="{{ url_for('sports.entity',kind='teams',key=match.away) }}">{{ match.away_name }}</a>
         <small class="{{ 'fixture-live' if match.category=='Live' else '' }}" title="{{ match.description }}">{{ match.code }}{% if match.category=='Live' and match.elapsed != none %} {{ match.elapsed }}′{% endif %}</small>
       </div>

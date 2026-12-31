@@ -64,6 +64,64 @@ class NewsroomTests(unittest.TestCase):
         with self.room.db() as db:
             return dict(self.room.sql(db, 'SELECT * FROM newsroom_articles').fetchone())
 
+    @patch.dict(os.environ, API_FOOTBALL_KEY='', FOOTBALL_DATA_KEY='', ODDS_API_KEY='')
+    @patch('sports_providers.requests.get')
+    def test_additional_feeds(self, get):
+        self.login()
+        settings = '/admin/sports/settings'
+        form = dict(csrf_token=self.token())
+        get.return_value.status_code = 200
+        with tempfile.TemporaryDirectory() as directory:
+            os.environ['SPORTS_MASTER_KEY_FILE'] = os.path.join(directory,'private.key')
+            for name, response in [('fd', {'matches':[]}), ('odds', [])]:
+                get.return_value.json.return_value = response
+                secret = 'test-only-'+name
+                page = self.client.post(settings,data=dict(form,provider=name,action='save',api_key=secret),
+                                        follow_redirects=True)
+                self.assertIn('New key saved', page.text)
+                self.assertNotIn(secret, page.text)
+                with self.room.db() as db:
+                    stored = self.room.sql(db,'SELECT ciphertext FROM sports_credentials WHERE provider=?',(name,)).fetchone()
+                    self.assertNotIn(secret, stored['ciphertext'])
+            day = (datetime.now(timezone.utc)+timedelta(days=2)).date()
+            kickoff = day.isoformat()+'T16:00:00Z'
+            game = dict(id=53, utcDate=kickoff, status='TIMED',area=dict(name='England'),
+                        competition=dict(id=2021,code='PL',name='Premier League'),
+                        homeTeam=dict(id=15,name='Arsenal FC'),awayTeam=dict(id=16,name='Chelsea FC'),
+                        score=dict(fullTime=dict(home=None,away=None)))
+            other = dict(game,id=54,competition=dict(id=2014,code='PD',name='La Liga'),area=dict(name='Spain'))
+            get.return_value.json.return_value = {'matches':[game,other,dict(game,id=55,utcDate=day.isoformat()+'T22:00:00Z')]}
+            url = '/admin/sports/fixtures?day='+day.isoformat()
+            page = self.client.post(url,data=form,follow_redirects=True)
+            self.assertIn('Upcoming (2)',page.text)
+            self.assertIn('La Liga',page.text)
+            self.assertIn('Upcoming (1)',self.client.get(url+'&competition=epl').text)
+            self.assertEqual(get.call_args.kwargs['headers'],{'X-Auth-Token':'test-only-fd'})
+            market = dict(key='h2h',outcomes=[dict(name=n,price=v) for n,v in
+                          [('Arsenal',2.1),('Draw',3.2),('Chelsea',3.4)]])
+            event = dict(home_team='Arsenal',away_team='Chelsea',commence_time=kickoff,
+                         bookmakers=[dict(key='demo',title='Demo',markets=[market])])
+            get.return_value.json.return_value = [event]
+            path = '/admin/sports/scores?day='+day.isoformat()
+            score = self.client.post(path,data=dict(form,fixture='fd:PL:53'),follow_redirects=True)
+            self.assertIn('Market estimate',score.text)
+            self.assertIn('soccer_epl/odds',get.call_args.args[0])
+            self.assertEqual(get.call_args.kwargs['params']['apiKey'],'test-only-odds')
+            with patch.dict(os.environ, API_FOOTBALL_KEY='suspended'):
+                get.return_value.json.side_effect = [{'matches':[game]}, {'errors':{'access':'suspended'}}]
+                page = self.client.post(url,data=form,follow_redirects=True)
+                self.assertIn('Partial sync',page.text)
+                self.assertIn('Arsenal FC',page.text)
+                get.return_value.json.side_effect = None
+            get.return_value.status_code = 403
+            rejected = self.client.post(settings,data=dict(form,provider='fd',action='save',api_key='bad-key'),
+                                        follow_redirects=True)
+            self.assertIn('No settings were changed',rejected.text)
+            self.client.post(settings,data=dict(form,provider='odds',action='remove',confirm='yes'))
+            self.client.post(url,data=form)
+            self.assertEqual(get.call_args.kwargs['headers']['X-Auth-Token'],'test-only-fd')
+            self.assertIn('Upcoming (1)',self.client.get(url).text)
+
     @patch.dict(os.environ, API_FOOTBALL_KEY='fallback-test', FOOTBALL_LEAGUE_IDS='')
     @patch('sports_settings.requests.get')
     def test_private_sports_settings(self, get):

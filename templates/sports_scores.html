@@ -6,7 +6,9 @@
     <h1>Score Prediction</h1>
     {% if key %}<a class="dashboard-primary" href="{{ url_for('sports.original',key=key) }}">Download image</a>{% endif %}
   </header>
-  {% with configured=connected, stored=false %}
+  <p class="dashboard-panel"><a href="{{ url_for('sports.settings') }}">Sports settings · Football-Data.org &amp; The Odds API</a>
+    <br>Football-Data.org · {{ 'Connected' if fd else 'Not connected' }} · The Odds API · {{ 'Connected' if odds_connected else 'Not connected' }}</p>
+  {% with configured=api_football, stored=false %}
     {% include '_sports_api_key.html' %}
   {% endwith %}
   <section class="dashboard-panel">
@@ -17,7 +19,7 @@
     <p><a href="{{ url_for('sports.fixtures', day=day) }}">Fixtures &amp; Live Scores · {{ day }}</a></p>
     {% if can_sync %}
       {% if not connected %}
-        <a href="{{ url_for('sports.settings') }}">Connect API-Football</a>
+        <a href="{{ url_for('sports.settings') }}">Connect a fixture provider</a>
       {% else %}
         <form method="post" action="{{ url_for('sports.scores', day=day) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -30,9 +32,9 @@
     {% if picks|selectattr('upcoming')|list %}
     <p><a href="{{ url_for('sports.scores',day=day,format='png') }}">Download image · Current upcoming predictions</a></p>
     {% endif %}
-    {% if pending and connected %}
+    {% if pending and (odds_connected or api_football) %}
     <button hidden type="button" id="estimate-all" class="dashboard-primary">Estimate all remaining matches ({{ pending|length }})</button>
-    <small>Uses API-Football requests for missing predictions.</small>
+    <small>Uses odds requests for missing predictions. The Odds API may use two credits per league request.</small>
     <p role="status" id="estimate-status"></p>
     <script defer src="{{ url_for('static',filename='humdash/score-batch.js') }}"></script>
     {% endif %}
@@ -71,7 +73,7 @@
           <p>Starter ratings from each team's last saved match. Experimental adjustment up to 8% of expected goals.</p>
           {% else %}
           <p>Lineup ratings not included.</p>
-          {% if connected and match.upcoming %}
+          {% if api_football and match.upcoming and not match.id.startswith('fd:') %}
           <form method="post" action="{{ url_for('sports.scores',day=day) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="squad">
@@ -89,12 +91,12 @@
     <article class="score-match">
       <small>{{ match.time }} EAT · {{ match.league }} · Limited history</small>
       <span>{{ match.home_name }}</span>
-      {% if connected %}
+      {% if odds_connected or (api_football and not match.id.startswith('fd:')) %}
       <form data-estimate method="post" action="{{ url_for('sports.scores',day=day) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="dashboard-primary" name="fixture" value="{{ match.id }}">Estimate</button>
       </form>
-      {% else %}<strong>–</strong>{% endif %}
+      {% else %}<a href="{{ url_for('sports.settings') }}">Connect odds</a>{% endif %}
       <span>{{ match.away_name }}</span>
     </article>
     {% endfor %}

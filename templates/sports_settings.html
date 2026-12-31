@@ -9,6 +9,38 @@
   {% for category, message in get_flashed_messages(with_categories=true,category_filter=['sports-ok','sports-error']) %}
     <p class="dashboard-panel" role="{{ 'alert' if category=='sports-error' else 'status' }}">{{ message }}</p>
   {% endfor %}
+  <p><a href="{{ url_for('sports.fixtures') }}">Fixtures &amp; Live Scores →</a></p>
+  {% for feed in feeds %}
+  <section class="dashboard-panel sports-editor">
+    <header><h2>{{ feed.name }}</h2>
+      <strong>{{ 'Connected' if feed.connected else 'Unreadable key' if feed.stored else 'Not connected' }}</strong>
+    </header>
+    {% if feed.code == 'fd' %}
+    <p>Fixtures and results for supported competitions. Free scores may be delayed.
+      <a href="https://www.football-data.org/client/register" target="_blank" rel="noreferrer">Get a token</a></p>
+    {% else %}
+    <p>Pre-match 1X2 and totals for supported leagues. Each new league request can use two credits.
+      <a href="https://the-odds-api.com/" target="_blank" rel="noreferrer">Get a key</a></p>
+    {% endif %}
+    <form method="post" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="provider" value="{{ feed.code }}">
+      <label>{{ feed.name }} API key
+        <input class="form-control" type="password" name="api_key" required maxlength="256" autocomplete="new-password" spellcheck="false">
+      </label>
+      <button class="dashboard-primary" name="action" value="save">Test &amp; save</button>
+      {% if feed.connected %}<button class="btn btn-light" name="action" value="test" formnovalidate>Test connection</button>{% endif %}
+    </form>
+    {% if feed.stored %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="provider" value="{{ feed.code }}">
+      <label><input type="checkbox" name="confirm" value="yes" required> Confirm removal</label>
+      <button name="action" value="remove" class="btn btn-light">Remove saved key</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endfor %}
   <section class="dashboard-panel">
     <header>
       <h2>API-Football</h2>
@@ -19,7 +51,7 @@
     {% elif stored %}
       <small>Saved by {{ saved_by }} · Last verified {{ verified|east_africa_time }} EAT</small>
     {% endif %}
-    <p>Fixtures, scores, statistics and market odds share one API-SPORTS account. A saved key takes priority over the server environment.</p>
+    <p>Optional for additional leagues, match statistics and lineups. A saved key takes priority over the server environment.</p>
     {% if configured %}
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -31,7 +63,7 @@
   {% if stored %}
   <details class="dashboard-panel">
     <summary>Remove saved API key</summary>
-    <p>{{ 'The server environment key will take over.' if environment else 'Sync will stop until you add another key.' }} Cached results will remain available. This does not revoke the key at API-Football.</p>
+    <p>{{ 'The server environment key will take over.' if environment else 'API-Football sync will stop. Other providers are unchanged.' }} Cached results will remain available. This does not revoke the key at API-Football.</p>
     <form method="post" style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label><input type="checkbox" name="confirm" value="yes" required> Confirm removal</label>

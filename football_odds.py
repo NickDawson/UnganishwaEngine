@@ -3,6 +3,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 import json
 import re
+import sports_providers as feeds
 
 from flask import abort, redirect, render_template, request, url_for
 
@@ -69,8 +70,33 @@ def register_odds(bp, room, zone, fetch, sync_error, positive, get_key):
 
     def load_odds(match):
         key = match['id']
-        records, stamp = fetch('/odds',{'fixture':key})
-        books = parse_odds(records,key)
+        token = get_key('odds')
+        fd = key.startswith('fd:')
+        sport = None
+        if fd:
+            sport = feeds.LEAGUES[key.split(':')[1]][1]
+        elif token:
+            with room.db() as db:
+                league = sql(db, '''SELECT i.external_id FROM football_ids i JOIN football_fixtures f
+                             ON f.competition=i.entity_id WHERE f.id=?''', (key,)).fetchone()
+            if league:
+                sport = next((name for external,name in feeds.LEAGUES.values()
+                              if external == league['external_id']), None)
+        books = []
+        if token and sport:
+            try:
+                books = parse_odds(feeds.prices(token, sport, match), key)
+                stamp = datetime.now(timezone.utc).isoformat()
+            except feeds.FeedError as exc:
+                if fd or not get_key():
+                    raise sync_error(str(exc)) from None
+            except (KeyError, AttributeError, ValueError, TypeError, InvalidOperation):
+                raise sync_error('Unexpected data from The Odds API.') from None
+        if not books and not fd and get_key():
+            records, stamp = fetch('/odds',{'fixture':key})
+            books = parse_odds(records,key)
+        elif not token and fd:
+            raise sync_error('Connect The Odds API in Sports settings to estimate this match.')
         if not books:
             raise sync_error('No supported markets returned. Any earlier snapshot is shown below.')
         if datetime.now(timezone.utc) >= datetime.fromisoformat(match['kickoff']):
@@ -120,7 +146,7 @@ def register_odds(bp, room, zone, fetch, sync_error, positive, get_key):
         lines = sorted({line for b in books for line in b['markets'].get('totals',{})}, key=Decimal)
         return render_template('football_odds.html', matches=matches, match=match, day=day.isoformat(),
                                eligible=eligible, books=books, lines=lines, markets=MARKETS, error=error,
-                               configured=bool(get_key()), used=usage['calls'] if usage else 0,
+                               configured=bool(get_key('odds') or (get_key() and not (match and match['id'].startswith('fd:')))), alternative=bool(get_key('odds')), used=usage['calls'] if usage else 0,
                                limit=positive('FOOTBALL_DAILY_LIMIT',90))
 
     return load_odds

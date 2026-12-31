@@ -7,6 +7,7 @@ import tempfile
 from cryptography.fernet import Fernet, InvalidToken
 from flask import abort, flash, redirect, render_template, request, url_for
 import requests
+from sports_providers import ENV, NAMES, verify
 
 
 def cipher(room, create=False):
@@ -52,42 +53,45 @@ def register_settings(bp, room):
             provider TEXT PRIMARY KEY, ciphertext TEXT NOT NULL,
             verified_at TEXT NOT NULL, saved_by TEXT NOT NULL)""")
 
-    def saved():
+    def saved(provider='football'):
         with room.db() as db:
-            return sql(db, "SELECT * FROM sports_credentials WHERE provider='football'").fetchone()
+            return sql(db, "SELECT * FROM sports_credentials WHERE provider=?", (provider,)).fetchone()
 
-    def key_for(row):
+    def key_for(row, provider='football'):
         if not row:
-            return os.getenv('API_FOOTBALL_KEY', '').strip()
+            return os.getenv(ENV[provider], '').strip()
         try:
             return cipher(room).decrypt(row['ciphertext'].encode()).decode('ascii')
         except (InvalidToken, ValueError, OSError):
             # Never silently switch accounts if a saved credential becomes unreadable.
             return ''
 
-    def get_key():
-        return key_for(saved())
+    def get_key(provider='football'):
+        return key_for(saved(provider), provider)
 
     @bp.route('/settings', methods=['GET', 'POST'])
     def settings():
-        row = saved()
-        key = key_for(row)
-        environment = bool(os.getenv('API_FOOTBALL_KEY', '').strip())
+        provider = request.form.get('provider','football')
+        if provider not in ENV:
+            abort(400)
+        row = saved(provider)
+        key = key_for(row, provider)
+        environment = bool(os.getenv(ENV[provider], '').strip())
         if request.method == 'POST':
             action = request.form.get('action')
             if action == 'remove':
                 if not row or request.form.get('confirm') != 'yes':
                     abort(400)
                 with room.db() as db:
-                    sql(db, "DELETE FROM sports_credentials WHERE provider='football'")
+                    sql(db, "DELETE FROM sports_credentials WHERE provider=?", (provider,))
                 flash('Saved key removed. ' + ('Server environment key is now in use.' if environment
-                                              else 'Football sync is disconnected.'), 'sports-ok')
+                                              else 'This provider is disconnected.'), 'sports-ok')
             elif action in ('save', 'test'):
                 candidate = request.form.get('api_key', '').strip() if action == 'save' else key
                 if not candidate or len(candidate)>256 or not candidate.isascii() or not candidate.isprintable() or ' ' in candidate:
-                    error = 'Enter a valid direct API-Football key without spaces.'
+                    error = 'Enter a valid API key without spaces.'
                 else:
-                    error = check_access(candidate)
+                    error = check_access(candidate) if provider == "football" else verify(provider, candidate)
                 if not error:
                     now = datetime.now(timezone.utc).isoformat()
                     if action == 'save':
@@ -97,14 +101,14 @@ def register_settings(bp, room):
                             error = 'Cannot save securely. Check the server key file and its permissions.'
                         else:
                             with room.db() as db:
-                                sql(db, """INSERT INTO sports_credentials VALUES ('football',?,?,?)
+                                sql(db, """INSERT INTO sports_credentials VALUES (?,?,?,?)
                                     ON CONFLICT(provider) DO UPDATE SET ciphertext=excluded.ciphertext,
                                     verified_at=excluded.verified_at,saved_by=excluded.saved_by""",
-                                    (encrypted, now, room.current_user()['username']))
+                                    (provider, encrypted, now, room.current_user()['username']))
                     elif row:
                         with room.db() as db:
                             sql(db, """UPDATE sports_credentials SET verified_at=?
-                                WHERE provider='football' AND ciphertext=?""", (now, row['ciphertext']))
+                                WHERE provider=? AND ciphertext=?""", (now, provider, row['ciphertext']))
                 if error:
                     flash(error + ' No settings were changed.', 'sports-error')
                 else:
@@ -112,7 +116,12 @@ def register_settings(bp, room):
             else:
                 abort(400)
             return redirect(url_for('sports.settings'), code=303)
-        return render_template('sports_settings.html', configured=bool(key), stored=bool(row),
+        feeds = []
+        for code in ('fd','odds'):
+            entry = saved(code)
+            feeds.append(dict(code=code, name=NAMES[code], stored=bool(entry),
+                              connected=bool(key_for(entry, code))))
+        return render_template('sports_settings.html', feeds=feeds, configured=bool(key), stored=bool(row),
                                verified=row['verified_at'] if row else None,
                                saved_by=row['saved_by'] if row else None, environment=environment)
 

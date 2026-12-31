@@ -26,7 +26,7 @@
     {% else %}
     <p>No fixtures saved for this date. <a href="{{ url_for('sports.fixtures',day=day) }}">Sync fixtures first →</a></p>
     {% endif %}
-    {% if not configured %}<p><a href="{{ url_for('sports.settings') }}">Connect API-Football in Sports settings →</a></p>{% endif %}
+    {% if not configured %}<p><a href="{{ url_for('sports.settings') }}">Connect an odds provider in Sports settings →</a></p>{% endif %}
   </section>
   {% if error %}<p role="alert" class="dashboard-panel">{{ error }}</p>{% endif %}
   {% if match %}
@@ -38,8 +38,8 @@
     <form method="post" class="sports-link" action="{{ url_for('sports.odds',day=day,fixture=match.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="fixture" value="{{ match.id }}">
-      <button class="dashboard-primary" {% if used>=limit %}disabled{% endif %}>Sync odds</button>
-      <small>Uses one request per provider page, up to 10. Viewing saved odds uses none.</small>
+      <button class="dashboard-primary" {% if not alternative and used>=limit %}disabled{% endif %}>Sync odds</button>
+      <small>{% if alternative %}The Odds API may use two credits per league request.{% else %}Uses one request per provider page, up to 10.{% endif %} Viewing saved odds uses none.</small>
     </form>
     {% elif not eligible %}<p>Sync is only available for scheduled matches before kickoff.</p>{% endif %}
     {% if not books %}<p>No odds saved for this fixture.</p>{% else %}<small> · {{ books|length }} bookmakers · — means unavailable</small>{% endif %}
