@@ -11,7 +11,7 @@
   <section id="trips" class="container">
     <b>TRIPS BY EQUATORIAL SAFARIS DMC</b>
     <h2>Choose your adventure</h2>
-    <p>Prices are in US dollars per person, based on two people sharing. Flights are excluded.</p>
+    <p>Starting prices are in USD per person for two people sharing, excluding flights. Final pricing depends on travel dates, group size and accommodation preferences.</p>
     <div class="tour-grid">
     {% for key,t in tours.items() %}
       <article>
@@ -65,17 +65,16 @@
               </ol>
               <h4>Prices &amp; trip details</h4>
               <small>USD per person, based on two sharing. Flights excluded.</small>
-              {% if not t.high %}<p>{{ '${:,}'.format(t.price) }} per person</p>{% endif %}
-            {% if t.high %}<p>Low season (Mar–May, Nov) {{ '${:,}'.format(t.price) }}. High season (Jan–Feb, Jun–Oct, Dec) {{ '${:,}'.format(t.high) }}. Private 4×4 for two.</p>{% endif %}
+              <p>From {{ '${:,}'.format(t.price) }} per person{% if t.group == 'Safari' %} · Private 4×4 for two{% endif %}</p>
             {% if key=='migration' %}<p>Look for calving around Ndutu from December to March or river crossings near Kogatende from June to October. Wildlife movements vary.</p>{% endif %}
               {% for label,items in [('Included',t.included),('Not included',t.excluded)] %}
               <details><summary>{{ label }}</summary><ul>{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul></details>
               {% endfor %}
-              <a href="#enquire" data-trip="{{ key }}">Enquire about this trip →</a>
+              <a href="#enquire" data-trip="{{ key }}">Get a Free Quote →</a>
             </div>
           </dialog>
-          <footer><strong>{{ 'From ' if t.high }}{{ '${:,}'.format(t.price) }}</strong>
-          <a href="#enquire" data-trip="{{ key }}">Enquire ↗</a></footer>
+          <footer><strong>From {{ '${:,}'.format(t.price) }}</strong>
+          <a href="#enquire" data-trip="{{ key }}">Get a Free Quote ↗</a></footer>
         </div>
       </article>
     {% endfor %}
@@ -83,7 +82,7 @@
     </div>
   </section>
   <section id="enquire" class="container">
-    <div><b>TRAVEL ENQUIRY</b><h2>Plan your trip</h2><p>Leave your details and the Unganishwa team will contact you about dates, availability and pricing. No payment is required.</p></div>
+    <div><b>PLAN YOUR TRIP</b><h2>Get a Free Quote</h2><p>Leave your details and the Unganishwa team will contact you about dates, availability and pricing. No payment is required.</p></div>
     <form method="post" action="/travel#enquire">
       {% if received %}<strong role="status">Thank you! We’ve received your enquiry and will contact you about your trip.</strong>{% endif %}
       {% if error %}<strong role="alert">{{ error }}</strong>{% endif %}
@@ -94,7 +93,11 @@
       {% for name,label,type,auto,length in [('name','Full name','text','name',100),('country','Country','text','country-name',100),('email','Email address','email','email',254),('phone','Phone with country code','tel','tel',30)] %}
       <label>{{ label }}<input required type="{{ type }}" name="{{ name }}" value="{{ values[name] }}" autocomplete="{{ auto }}" maxlength="{{ length }}"></label>
       {% endfor %}
-      <button>Send enquiry →</button>
+      <label>WhatsApp with country code<input required type="tel" name="whatsapp" value="{{ values.whatsapp }}" maxlength="30" autocomplete="section-whatsapp tel"></label>
+      <label>Number of travellers<input required type="number" name="travellers" value="{{ values.travellers }}" min="1" max="999999999" step="1"></label>
+      <label>Preferred travel dates<input required name="travel_dates" maxlength="100" value="{{ values.travel_dates }}" placeholder="e.g. July 2027 or flexible"></label>
+      <label>Estimated total budget (optional)<input name="budget" maxlength="60" value="{{ values.budget }}" placeholder="e.g. USD 8,000"></label>
+      <button>Get a Free Quote →</button>
     </form>
   </section>
 </main>

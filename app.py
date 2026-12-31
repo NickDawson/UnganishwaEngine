@@ -113,7 +113,7 @@ INFO_PAGES = {
             ('About this service',
              'The company Unganishwa operates this news discovery service and is responsible for the personal information it collects as described in this policy. The service links readers to reporting from independent publishers. For questions about this policy or requests concerning your information, contact info@unganishwa.com.'),
             ('Information you provide',
-             'When you enquire about a trip, we store your name, country, email, phone number and chosen trip so authorised staff can contact you and track your enquiry. When you subscribe, we store your email address, subscription time and whether you subscribed through the website or mobile service. When you submit feedback, we store the name, country and comment you enter, the submission time and its source. The website also requires an email address so authorised staff can follow up on your feedback. Feedback is available to authorised staff for review. Please do not include sensitive personal information in your comments. If you register for notifications through a connected service, we store the notification token, device platform and registration time.'),
+             'When you enquire about a trip, we store your name, country, email, phone and WhatsApp numbers, chosen trip, group size, preferred dates and any budget you provide so authorised staff can contact you and track your enquiry. When you subscribe, we store your email address, subscription time and whether you subscribed through the website or mobile service. When you submit feedback, we store the name, country and comment you enter, the submission time and its source. The website also requires an email address so authorised staff can follow up on your feedback. Feedback is available to authorised staff for review. Please do not include sensitive personal information in your comments. If you register for notifications through a connected service, we store the notification token, device platform and registration time.'),
             ('Advertising enquiries',
              'When you request a quote, we store your name, business, email, optional phone number and budget, advertising preferences, message and submission time. Administrators use these details to review your enquiry, contact you and prepare an advertisement. Enquiries remain on file until manually removed.'),
             ('Visit statistics and technical information',
@@ -230,6 +230,14 @@ def init_analytics():
             id TEXT PRIMARY KEY, created_at TEXT NOT NULL, name TEXT NOT NULL,
             country TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL,
             package TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'New')''')
+        tour_columns = set() if DATABASE_URL else {
+            row['name'] for row in execute_sql(db, 'PRAGMA table_info(tour_enquiries)').fetchall()
+        }
+        for column, kind in [('travellers', 'INTEGER'), ('travel_dates', 'TEXT'),
+                             ('budget', 'TEXT'), ('whatsapp', 'TEXT')]:
+            if column not in tour_columns:
+                guard = 'IF NOT EXISTS ' if DATABASE_URL else ''
+                execute_sql(db, f'ALTER TABLE tour_enquiries ADD COLUMN {guard}{column} {kind}')
         execute_sql(db, 'CREATE INDEX IF NOT EXISTS tour_status ON tour_enquiries(status, created_at)')
         execute_sql(db, '''CREATE TABLE IF NOT EXISTS reader_feedback (
             id TEXT PRIMARY KEY, name TEXT NOT NULL, comment TEXT NOT NULL,
@@ -854,26 +862,31 @@ TOUR_STATES = ('New', 'Contacted', 'Booked', 'Closed')
 @app.route('/travel', methods=['GET', 'POST'])
 def travel():
     request.max_content_length = 16384
-    fields = {'name': 100, 'country': 100, 'email': 254, 'phone': 30, 'package': 40}
+    fields = {'name': 100, 'country': 100, 'email': 254, 'phone': 30, 'package': 40,
+              'travellers': 9, 'travel_dates': 100, 'budget': 60, 'whatsapp': 30}
     values = {key: request.form.get(key, '').strip() for key in fields}
     error = None
     token = session.setdefault('tour_token', secrets.token_hex(24))
     if request.method == 'POST':
         if not secrets.compare_digest(token.encode(), request.form.get('token', '').encode()):
             error = 'Your form expired. Check your details and send again.'
-        elif any(not values[k] or len(values[k]) > limit or '\x00' in values[k] for k, limit in fields.items()) or values['package'] not in TOURS:
-            error = 'Choose a trip and fill in all contact details.'
+        elif any((not values[k] and k != "budget") or len(values[k]) > limit or '\x00' in values[k] for k, limit in fields.items()) or values['package'] not in TOURS:
+            error = 'Choose a trip and fill in all required fields.'
         elif not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', values['email']):
             error = 'Enter a valid email address.'
-        elif not re.fullmatch(r'\+?[0-9() .-]+', values['phone']) or not 7 <= len(re.findall('[0-9]', values['phone'])) <= 15:
-            error = 'Enter a phone number with 7 to 15 digits, including your country code.'
+        elif not re.fullmatch(r'[1-9][0-9]*', values['travellers']):
+            error = 'Enter a whole number of travellers, starting at 1.'
+        elif any(not re.fullmatch(r'\+?[0-9() .-]+', number) or not 7 <= len(re.findall('[0-9]', number)) <= 15
+                 for number in (values['phone'], values['whatsapp'])):
+            error = 'Check both phone and WhatsApp numbers. Include the country code and use 7 to 15 digits.'
         else:
             db = get_db()
             execute_sql(db, """INSERT INTO tour_enquiries
-                (id, created_at, name, country, email, phone, package)
-                VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING""",
+                (id, created_at, name, country, email, phone, package, travellers, travel_dates, budget, whatsapp)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING""",
                 (hashlib.sha256(token.encode()).hexdigest(), datetime.now(timezone.utc).isoformat(),
-                 values['name'], values['country'], values['email'], values['phone'], values['package']))
+                 values['name'], values['country'], values['email'], values['phone'], values['package'],
+                 int(values['travellers']), values['travel_dates'], values['budget'], values['whatsapp']))
             db.commit()
             session.pop('tour_token')
             session['tour_received'] = True

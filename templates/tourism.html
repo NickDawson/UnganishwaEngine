@@ -13,6 +13,9 @@
   <div class="eyebrow">{{ row.created_at[:16]|replace('T',' ') }} UTC · {{ tours[row.package].title }}</div>
   <h2>{{ row.name }} · {{ row.country }}</h2>
   <p><a href="mailto:{{ row.email|urlencode }}">{{ row.email }}</a> · <a href="tel:{{ row.phone }}">{{ row.phone }}</a></p>
+  <p><strong>WhatsApp</strong> {% if row.whatsapp %}<a href="https://wa.me/{{ row.whatsapp|replace('+','')|replace(' ','')|replace('(','')|replace(')','')|replace('-','')|replace('.','') }}" target="_blank" rel="noopener noreferrer">{{ row.whatsapp }}</a>{% else %}—{% endif %}</p>
+  <p><strong>Travellers</strong> {{ row.travellers or '—' }} · <strong>Preferred dates</strong> {{ row.travel_dates or '—' }}</p>
+  <p><strong>Estimated total budget</strong> {{ row.budget or 'Not provided' }}</p>
   <form method="post" class="nr-actions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="id" value="{{ row.id }}">
