@@ -1,0 +1,34 @@
+.journey{color:#163e36;background:#faf8f2;padding-bottom:60px}
+.journey .wild{background:linear-gradient(90deg,#06251fc9,transparent 85%),url(hero.jpg) center 55%/cover;color:white;padding:clamp(65px,8vw,132px) 0}
+.journey b{font:700 11px/1.6 Arial;letter-spacing:1.7px;color:#16715d}
+.wild b{color:#ffe0a4}
+.journey h1,.journey h2,.journey h3{font:normal clamp(38px,4vw,60px)/1.05 Georgia,serif;margin:12px 0;color:inherit;letter-spacing:-.04em}
+.journey h1{font-size:clamp(54px,7vw,110px)}
+.journey h3{font-size:30px}
+.journey p,.journey li{font-size:16px;line-height:1.6;margin:10px 0 20px;color:inherit}
+.journey .wild p{max-width:490px;font-size:20px}
+.journey a,.journey button{display:inline-block;background:#106553;color:white;border:none;border-radius:30px;padding:13px 21px;font:bold 15px Arial;cursor:pointer}
+.journey .wild a{background:#ffda91;color:#193931}
+.journey a:hover,.journey button:hover{filter:brightness(.9)}
+#trips,#enquire{scroll-margin-top:85px}
+#trips{padding-block:55px}
+.tour-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:start;margin-top:30px}
+.tour-grid article,.wildlife{border-radius:18px;overflow:hidden;background:white;border:1px solid #deded2}
+.tour-grid img,.tour-grid svg{display:block;width:100%;aspect-ratio:400/190;object-fit:cover;height:auto}
+.tour-body{padding:23px}
+.tour-body summary{cursor:pointer;color:#106553;font-weight:bold;padding:12px 0;border-top:1px solid #deded2}
+.tour-body li{margin:4px 0}
+.journey footer{display:flex;align-items:center;justify-content:space-between;background:transparent;padding:14px 0 0;margin:0;color:inherit;font-size:18px;flex-wrap:wrap;gap:8px}
+.wildlife{align-self:stretch;display:grid;grid-template-rows:1fr 1fr;gap:5px}
+.wildlife img{height:100%;min-height:0}
+#enquire{background:#e4eee6;border-radius:20px;padding:clamp(20px,4vw,65px);display:grid;grid-template-columns:2fr 3fr;gap:5%}
+.journey form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.journey label{font-size:14px;font-weight:bold}
+.journey input,.journey select{display:block;background:white;width:100%;border:1px solid #a8bfb4;border-radius:8px;padding:12px;margin-top:7px;font:16px Arial;color:inherit}
+.journey form :is(label:first-of-type,strong,button){grid-column:1/-1}
+.journey [role=alert]{color:#982c1a}
+@media(max-width:1000px){.tour-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#enquire{grid-template-columns:1fr;gap:12px}}
+@media(max-width:680px){.tour-grid,.journey form{grid-template-columns:minmax(0,1fr)}.journey .wild{background-image:linear-gradient(#06251f65,#06251fac),url(hero.jpg)}.wildlife{display:none}}
+main.journey{padding-top:0}
+.journey footer strong{color:#163e36}
+.journey .wild h1{max-width:none}

@@ -1,0 +1,77 @@
+{% extends 'public_base.html' %}
+{% block page_styles %}{{ super() }}<link rel="stylesheet" href="/static/travel/travel.css">{% endblock %}
+{% block content %}
+<main class="journey">
+  <section class="wild"><div class="container">
+    <b>UNGANISHWA TRAVEL &nbsp; / &nbsp; 2027–2028</b>
+    <h1>Explore Tanzania</h1>
+    <p>Track the herds in the Serengeti, trek to Uhuru Peak or sail out from Stone Town.</p>
+    <a href="#trips">Explore all five trips ↓</a>
+  </div></section>
+  <section id="trips" class="container">
+    <b>TRIPS BY EQUATORIAL SAFARIS DMC</b>
+    <h2>Choose your adventure</h2>
+    <p>Prices are in US dollars per person, based on two people sharing. Flights are excluded.</p>
+    <div class="tour-grid">
+    {% for key,t in tours.items() %}
+      <article>
+        {% if t.group == 'Safari' %}
+        <img src="/static/travel/{{ key }}.jpg" alt="{{ 'Zebras on the plains' if key=='migration' else 'Rhino in the grassland' }}">
+        {% else %}
+        <svg viewBox="0 0 400 190" aria-hidden="true">
+          <rect width="400" height="190" fill="{{ {'machame':'#fac48e','marangu':'#94cace','zanzibar':'#96e1de'}[key] }}"/>
+          <circle cx="{{ 95 if key=='marangu' else 300 }}" cy="68" r="42" fill="#fff2c4"/>
+          {% if key == 'zanzibar' %}
+          <path fill="#14969e" d="M0 100H400V190H0Z"/><path fill="#52c9be" d="M0 137Q140 168 400 120V190H0Z"/>
+          <path fill="#ffe7ba" d="M0 120Q110 180 400 175V190H0Z"/>
+          <path fill="#154945" d="M142 122h107l-21 11h-66Z"/><path fill="#fff6df" d="M192 14L229 115H145Q191 81 192 14"/>
+          {% else %}
+          <path fill="#506d78" d="M0 158L132 68L164 37L236 33L268 65L400 139V190H0Z"/>
+          <path fill="#fffaf0" d="M91 96L164 37L236 33L303 85L235 60L247 82L209 57L180 83L183 62Z"/>
+          <path fill="#306560" d="M0 107L104 144L300 99L400 77V190H0Z"/>
+          <path fill="#173f40" d="M0 132L210 164L400 112V190H0Z"/>
+          {% endif %}
+        </svg>
+        {% endif %}
+        <div class="tour-body">
+          <b>{{ t.group|upper }} &nbsp; / &nbsp; {{ t.days }} {{ 'TREKKING ' if t.group=='Kilimanjaro' }}DAYS</b>
+          <h3>{{ t.title }}</h3><p>{{ t.summary }}</p>
+          <details><summary>Itinerary &amp; inclusions</summary>
+            {% if t.high %}<p>Low season (Mar–May, Nov) {{ '${:,}'.format(t.price) }}. High season (Jan–Feb, Jun–Oct, Dec) {{ '${:,}'.format(t.high) }}. Private 4×4 for two.</p>{% endif %}
+            {% if key=='migration' %}<p>Look for calving around Ndutu from December to March or river crossings near Kogatende from June to October. Wildlife movements vary.</p>{% endif %}
+            {% for day in t.itinerary %}<details><summary>{{ day[0] }}</summary>{% for line in day[1:] %}<p>{{ line }}</p>{% endfor %}</details>{% endfor %}
+            {% for label,items in [('Included',t.included),('Not included',t.excluded)] %}
+            <details><summary>{{ label }}</summary><ul>{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul></details>
+            {% endfor %}
+          </details>
+          <footer><strong>{{ 'From ' if t.high }}{{ '${:,}'.format(t.price) }}</strong>
+          <a href="#enquire" data-trip="{{ key }}">Enquire ↗</a></footer>
+        </div>
+      </article>
+    {% endfor %}
+    <div class="wildlife"><img loading="lazy" src="/static/travel/zebra.jpg" alt="Zebras crossing a dirt road"><img loading="lazy" src="/static/travel/hippo.jpg" alt="Hippos in the water"></div>
+    </div>
+  </section>
+  <section id="enquire" class="container">
+    <div><b>TRAVEL ENQUIRY</b><h2>Plan your trip</h2><p>Leave your details and the Unganishwa team will contact you about dates, availability and pricing. No payment is required.</p></div>
+    <form method="post" action="/travel#enquire">
+      {% if received %}<strong role="status">Thank you! We’ve received your enquiry and will contact you about your trip.</strong>{% endif %}
+      {% if error %}<strong role="alert">{{ error }}</strong>{% endif %}
+      <input type="hidden" name="token" value="{{ token }}">
+      <label>Trip<select required name="package" id="trip"><option value="">Select a trip</option>
+        {% for key,t in tours.items() %}<option value="{{ key }}" {% if values.package==key %}selected{% endif %}>{{ t.title }}</option>{% endfor %}
+      </select></label>
+      {% for name,label,type,auto,length in [('name','Full name','text','name',100),('country','Country','text','country-name',100),('email','Email address','email','email',254),('phone','Phone with country code','tel','tel',30)] %}
+      <label>{{ label }}<input required type="{{ type }}" name="{{ name }}" value="{{ values[name] }}" autocomplete="{{ auto }}" maxlength="{{ length }}"></label>
+      {% endfor %}
+      <button>Send enquiry →</button>
+    </form>
+  </section>
+</main>
+<script>
+document.querySelectorAll('[data-trip]').forEach(link => link.addEventListener('click', () => {
+  document.getElementById('trip').value = link.dataset.trip
+  document.querySelector('.journey [role=status]')?.remove()
+}))
+</script>
+{% endblock %}

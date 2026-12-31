@@ -1,0 +1,26 @@
+{% extends 'newsroom_base.html' %}
+{% block title %}Tour enquiries{% endblock %}
+{% block newsroom_content %}
+<header class="nr-head"><div><div class="eyebrow">Tourism</div><h1>Tour enquiries</h1></div>
+<a class="nr-button secondary" href="/travel">View travel page ↗</a></header>
+<form class="nr-card nr-actions">
+  <label>Status<select name="status"><option value="">All enquiries</option>
+  {% for s in states %}<option {% if state == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+  </select></label><button>Filter</button>
+</form>
+{% for row in rows %}
+<article class="nr-card" style="overflow-wrap:anywhere">
+  <div class="eyebrow">{{ row.created_at[:16]|replace('T',' ') }} UTC · {{ tours[row.package].title }}</div>
+  <h2>{{ row.name }} · {{ row.country }}</h2>
+  <p><a href="mailto:{{ row.email|urlencode }}">{{ row.email }}</a> · <a href="tel:{{ row.phone }}">{{ row.phone }}</a></p>
+  <form method="post" class="nr-actions">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="id" value="{{ row.id }}">
+    <label>Status<select name="status">{% for s in states %}<option {% if row.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+    <button>Save status</button>
+  </form>
+</article>
+{% else %}<p>No enquiries here yet.</p>{% endfor %}
+{% if page > 1 %}<a class="nr-button" href="{{ url_for('tourism', page=page-1,status=state) }}">Previous</a>{% endif %}
+{% if more %}<a class="nr-button" href="{{ url_for('tourism', page=page+1,status=state) }}">Next</a>{% endif %}
+{% endblock %}

@@ -113,7 +113,7 @@ INFO_PAGES = {
             ('About this service',
              'The company Unganishwa operates this news discovery service and is responsible for the personal information it collects as described in this policy. The service links readers to reporting from independent publishers. For questions about this policy or requests concerning your information, contact info@unganishwa.com.'),
             ('Information you provide',
-             'When you subscribe, we store your email address, subscription time and whether you subscribed through the website or mobile service. When you submit feedback, we store the name, country and comment you enter, the submission time and its source. The website also requires an email address so authorised staff can follow up on your feedback. Feedback is available to authorised staff for review. Please do not include sensitive personal information in your comments. If you register for notifications through a connected service, we store the notification token, device platform and registration time.'),
+             'When you enquire about a trip, we store your name, country, email, phone number and chosen trip so authorised staff can contact you and track your enquiry. When you subscribe, we store your email address, subscription time and whether you subscribed through the website or mobile service. When you submit feedback, we store the name, country and comment you enter, the submission time and its source. The website also requires an email address so authorised staff can follow up on your feedback. Feedback is available to authorised staff for review. Please do not include sensitive personal information in your comments. If you register for notifications through a connected service, we store the notification token, device platform and registration time.'),
             ('Advertising enquiries',
              'When you request a quote, we store your name, business, email, optional phone number and budget, advertising preferences, message and submission time. Administrators use these details to review your enquiry, contact you and prepare an advertisement. Enquiries remain on file until manually removed.'),
             ('Visit statistics and technical information',
@@ -226,6 +226,11 @@ def init_analytics():
         execute_sql(db, """CREATE TABLE IF NOT EXISTS visitor_country_browsers (
             day TEXT NOT NULL, country_code TEXT NOT NULL, visitor_hash TEXT NOT NULL,
             PRIMARY KEY (day, country_code, visitor_hash))""")
+        execute_sql(db, '''CREATE TABLE IF NOT EXISTS tour_enquiries (
+            id TEXT PRIMARY KEY, created_at TEXT NOT NULL, name TEXT NOT NULL,
+            country TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL,
+            package TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'New')''')
+        execute_sql(db, 'CREATE INDEX IF NOT EXISTS tour_status ON tour_enquiries(status, created_at)')
         execute_sql(db, '''CREATE TABLE IF NOT EXISTS reader_feedback (
             id TEXT PRIMARY KEY, name TEXT NOT NULL, comment TEXT NOT NULL,
             country TEXT NOT NULL, created_at TEXT NOT NULL)''')
@@ -363,6 +368,8 @@ def record_visit(region, is_new_visitor, visitor_id):
 
 @app.after_request
 def add_visitor_cookie(response):
+    if request.endpoint in ('travel', 'tourism'):
+        response.headers['Cache-Control'] = 'private, no-store'
     if request.path.startswith('/api/'):
         response.headers['Access-Control-Allow-Origin'] = API_CORS_ORIGIN
         response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
@@ -832,12 +839,72 @@ def robots_txt():
 
 @app.route('/sitemap.xml')
 def sitemap_xml():
-    paths = ['/', '/advertise']
+    paths = ['/', '/advertise', '/travel']
     paths.extend(f'/news/{country}/{TOPIC_SLUGS[topic]}' for country in COUNTRIES for topic in TOPICS
                  if not (country == 'tanzania' and topic == 'Top Stories'))
     paths.extend(f'/{slug}' for slug in INFO_PAGES)
     urls = ''.join(f'<url><loc>{PUBLIC_SITE_URL}{path}</loc></url>' for path in paths)
     return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>', mimetype='application/xml')
+
+
+TOURS = json.loads(Path(__file__).with_name('travel.json').read_text(encoding='utf-8'))
+TOUR_STATES = ('New', 'Contacted', 'Booked', 'Closed')
+
+
+@app.route('/travel', methods=['GET', 'POST'])
+def travel():
+    request.max_content_length = 16384
+    fields = {'name': 100, 'country': 100, 'email': 254, 'phone': 30, 'package': 40}
+    values = {key: request.form.get(key, '').strip() for key in fields}
+    error = None
+    token = session.setdefault('tour_token', secrets.token_hex(24))
+    if request.method == 'POST':
+        if not secrets.compare_digest(token.encode(), request.form.get('token', '').encode()):
+            error = 'Your form expired. Check your details and send again.'
+        elif any(not values[k] or len(values[k]) > limit or '\x00' in values[k] for k, limit in fields.items()) or values['package'] not in TOURS:
+            error = 'Choose a trip and fill in all contact details.'
+        elif not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', values['email']):
+            error = 'Enter a valid email address.'
+        elif not re.fullmatch(r'\+?[0-9() .-]+', values['phone']) or not 7 <= len(re.findall('[0-9]', values['phone'])) <= 15:
+            error = 'Enter a phone number with 7 to 15 digits, including your country code.'
+        else:
+            db = get_db()
+            execute_sql(db, """INSERT INTO tour_enquiries
+                (id, created_at, name, country, email, phone, package)
+                VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING""",
+                (hashlib.sha256(token.encode()).hexdigest(), datetime.now(timezone.utc).isoformat(),
+                 values['name'], values['country'], values['email'], values['phone'], values['package']))
+            db.commit()
+            session.pop('tour_token')
+            session['tour_received'] = True
+            return redirect(url_for('travel', _anchor='enquire'), code=303)
+    return render_template('travel.html', tours=TOURS, values=values, error=error, token=token,
+                           received=session.pop('tour_received', False) and not error,
+                           seo_title='Tanzania safaris, Kilimanjaro & Zanzibar | Unganishwa Travel'), 400 if error else 200
+
+
+@app.template_global()
+def new_tours():
+    return execute_sql(get_db(), "SELECT COUNT(*) AS n FROM tour_enquiries WHERE status='New'").fetchone()['n']
+
+
+@app.route('/admin/tourism', methods=['GET', 'POST'])
+def tourism():
+    db = get_db()
+    if request.method == 'POST':
+        state = request.form.get('status')
+        if state not in TOUR_STATES:
+            abort(400)
+        execute_sql(db, 'UPDATE tour_enquiries SET status=? WHERE id=?', (state, request.form.get('id')))
+        db.commit()
+        return redirect(request.full_path, code=303)
+    state = request.args.get('status', '')
+    page = min(1000000, max(1, request.args.get('page', 1, type=int)))
+    where = ' WHERE status=?' if state in TOUR_STATES else ''
+    rows = execute_sql(db, 'SELECT * FROM tour_enquiries' + where +
+                       ' ORDER BY created_at DESC LIMIT 21 OFFSET ?', ([state] if where else []) + [20*(page-1)]).fetchall()
+    return render_template('tourism.html', rows=rows[:20], more=len(rows)>20, page=page,
+                           states=TOUR_STATES, state=state, tours=TOURS)
 
 
 @app.route('/about')

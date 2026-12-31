@@ -51,6 +51,10 @@
       </div>
       {% endif %}
       {% if newsroom_user.role == 'admin' %}
+      <p class="admin-nav-heading">Tourism</p>
+      <div class="admin-nav-group">
+        {{ nav_item('tourism', 'Tour enquiries', 'inbox', count=new_tours()) }}
+      </div>
       <p class="admin-nav-heading">Sports Intelligence</p>
       <div class="admin-nav-group">
         {{ nav_item('sports.scores', 'Score Prediction', 'chart-column') }}

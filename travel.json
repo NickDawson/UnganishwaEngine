@@ -1,0 +1,368 @@
+{
+  "migration": {
+    "title": "Serengeti Migration Safari",
+    "group": "Safari",
+    "price": 3650,
+    "high": 3990,
+    "days": 7,
+    "summary": "Follow the herds from Tarangire to the seasonal migration grounds, then descend into Ngorongoro Crater.",
+    "itinerary": [
+      [
+        "Day 1: Arrive Kilimanjaro Airport JRO - Arusha",
+        "Pick up from JRO, transfer to Arusha, 1 hour. Check in at standard hotel, e.g. Green Mountain Hotel / Charity Hotel. Safari briefing. Dinner and overnight.",
+        "Meals: Dinner",
+        "Accommodation: Arusha standard hotel"
+      ],
+      [
+        "Day 2: Arusha - Tarangire National Park",
+        "After breakfast, drive to Tarangire, 2.5 hours. Full day game drive. Famous for large elephant herds, baobab trees, lions, giraffes and zebras. Picnic lunch in park. Evening drive to lodge.",
+        "Meals: Breakfast, Lunch, Dinner",
+        "Accommodation: Tarangire Safari Lodge / Ang'ata Tarangire Camp - Tented Camp"
+      ],
+      [
+        "Day 3: Tarangire - Central Serengeti, Seronera",
+        "Drive to Serengeti via Ngorongoro Conservation Area gate, 5-6 hours with game drive en route. Enter Serengeti, afternoon game drive in Seronera Valley, best area for lions, leopards and cheetahs.",
+        "Meals: Breakfast, Lunch, Dinner",
+        "Accommodation: Serengeti Tortilis Camp / Kisura Serengeti Tented Camp"
+      ],
+      [
+        "Day 4: Central Serengeti - Migration Area",
+        "Morning game drive, then drive following the migration.",
+        "In high season: To Northern Serengeti, Kogatende / Mara River area.",
+        "In calving season: To Southern Serengeti, Ndutu plains.",
+        "Game drive en route, arrive camp for lunch and afternoon drive.",
+        "Meals: Breakfast, Lunch, Dinner",
+        "Accommodation North: Mara Kati Kati Tented Camp / Africa Safari Maasai Boma",
+        "Accommodation South: Ndutu Safari Lodge / Ang'ata Ndutu Camp"
+      ],
+      [
+        "Day 5: Full Day Migration Game Drive",
+        "Full day in migration area. In north, wait for wildebeest Mara River crossings, crocodiles and predators. In south, thousands of wildebeest calves, cheetahs and lions on open plains. Picnic lunch.",
+        "Meals: Breakfast, Lunch, Dinner",
+        "Accommodation: Same migration camp"
+      ],
+      [
+        "Day 6: Serengeti - Ngorongoro / Karatu",
+        "Morning game drive, then drive out of Serengeti to Karatu highlands via Ngorongoro. Optional stop at Olduvai Gorge or Maasai village at extra cost. Arrive lodge late afternoon.",
+        "Meals: Breakfast, Lunch, Dinner",
+        "Accommodation: Farm House Valley Lodge / Ngorongoro Rhino Lodge - Standard Lodge"
+      ],
+      [
+        "Day 7: Ngorongoro Crater - Arusha / JRO",
+        "Early breakfast, descend 600m into Ngorongoro Crater for 5-6 hour game drive. Best chance to see black rhino, lions, hippos, flamingos and big tusk elephants. Picnic lunch at hippo pool. Ascend and drive to Arusha / JRO for departure.",
+        "Meals: Breakfast, Lunch"
+      ]
+    ],
+    "included": [
+      "Pick up and drop off Kilimanjaro Airport JRO",
+      "Private safari 4x4 Land Cruiser with pop-up roof, unlimited game drives",
+      "Professional English speaking driver-guide",
+      "All National Park fees, Ngorongoro Crater fee, conservation fees",
+      "Standard lodge and tented camp accommodation as above",
+      "Full board on safari: breakfast, lunch, dinner",
+      "Drinking water in vehicle, picnic lunches",
+      "Government taxes"
+    ],
+    "excluded": [
+      "International and domestic flights",
+      "Tanzania visa",
+      "Travel insurance",
+      "Tips for driver-guide, recommended $20 - $25 per person per day",
+      "Drinks at lodges, laundry, personal expenses",
+      "Balloon safari Serengeti, approx $599 per person",
+      "Maasai village visit, Olduvai Gorge fee"
+    ]
+  },
+  "explorer": {
+    "title": "Serengeti Explorer Safari",
+    "group": "Safari",
+    "price": 3150,
+    "high": 3650,
+    "days": 6,
+    "summary": "Watch for flamingos at Lake Manyara and big cats on the open plains of central Serengeti.",
+    "itinerary": [
+      [
+        "Day 1: Arrive Kilimanjaro Airport JRO - Arusha",
+        "Pick up from JRO, transfer to Arusha. Check in standard hotel, briefing, dinner and overnight.",
+        "Meals: Dinner",
+        "Accommodation: Green Mountain Hotel / Charity Hotel, Arusha"
+      ],
+      [
+        "Day 2: Arusha - Lake Manyara National Park - Karatu",
+        "Drive to Lake Manyara, 2 hours. Game drive in groundwater forest and lake shore. Tree-climbing lions, elephants, baboons, hippos, flamingos and pelicans. Picnic lunch. Drive to Karatu.",
+        "Meals: Breakfast, Lunch, Dinner",
+        "Accommodation: Farm House Valley Lodge / Eileen's Trees Inn, Karatu"
+      ],
+      [
+        "Day 3: Karatu - Central Serengeti, Seronera",
+        "Drive via Ngorongoro highlands to Serengeti, 4-5 hours. Stop at Ngorongoro Crater viewpoint. Game drive en route to Seronera. Afternoon game drive.",
+        "Meals: Breakfast, Lunch, Dinner",
+        "Accommodation: Serengeti Tortilis Camp / Kisura Serengeti Tented Camp"
+      ],
+      [
+        "Day 4: Full Day Central Serengeti",
+        "Full day exploring Seronera River, Kopjes and plains. Lions, leopards, cheetahs, elephants, giraffes, buffalo, zebras and wildebeest resident herds. Return to camp for sunset.",
+        "Meals: Breakfast, Lunch, Dinner",
+        "Accommodation: Same Serengeti tented camp"
+      ],
+      [
+        "Day 5: Serengeti - Ngorongoro / Karatu",
+        "Morning game drive in Serengeti, then drive to Ngorongoro / Karatu. Lunch en route. Relax at lodge, pool and gardens.",
+        "Meals: Breakfast, Lunch, Dinner",
+        "Accommodation: Farm House Valley Lodge / Ngorongoro Rhino Lodge"
+      ],
+      [
+        "Day 6: Ngorongoro Crater - JRO",
+        "Early descent into Ngorongoro Crater, half day game drive, picnic lunch. Drive back to Arusha / Kilimanjaro Airport JRO for departure flight.",
+        "Meals: Breakfast, Lunch"
+      ]
+    ],
+    "included": [
+      "Pick up and drop off Kilimanjaro Airport JRO",
+      "Private safari 4x4 Land Cruiser with pop-up roof, unlimited game drives",
+      "Professional English speaking driver-guide",
+      "All National Park fees, Ngorongoro Crater fee, conservation fees",
+      "Standard lodge and tented camp accommodation as above",
+      "Full board on safari: breakfast, lunch, dinner",
+      "Drinking water in vehicle, picnic lunches",
+      "Government taxes"
+    ],
+    "excluded": [
+      "International and domestic flights",
+      "Tanzania visa",
+      "Travel insurance",
+      "Tips for driver-guide, recommended $20 - $25 per person per day",
+      "Drinks at lodges, laundry, personal expenses",
+      "Balloon safari Serengeti, approx $599 per person",
+      "Maasai village visit, Olduvai Gorge fee"
+    ]
+  },
+  "zanzibar": {
+    "title": "Stone Town & Zanzibar Beaches",
+    "group": "Zanzibar",
+    "price": 1600,
+    "high": null,
+    "days": 6,
+    "summary": "Spend two nights in Stone Town and three by the sea, with a spice farm lunch and snorkelling at Mnemba Atoll.",
+    "itinerary": [
+      [
+        "Day 1: Arrive Zanzibar Airport ZNZ - Stone Town",
+        "Pick up from Zanzibar International Airport, transfer to Stone Town, 15 minutes. Check in at standard hotel, e.g. Tembo House Hotel / Spice Tree by Turaco / Zanzibar Serena area.",
+        "Afternoon relax, evening walk to Forodhani Gardens food market for sunset and local street food.",
+        "Meals: No meals, dinner at own cost",
+        "Accommodation: Stone Town hotel"
+      ],
+      [
+        "Day 2: Stone Town Tour + Prison Island Tour",
+        "After breakfast, guided walking tour of Stone Town, UNESCO World Heritage Site. Visit Old Fort, House of Wonders, Palace Museum, Old Slave Market and Anglican Cathedral, Freddie Mercury House outside, Darajani Market and narrow streets with carved doors.",
+        "Afternoon boat trip to Prison Island, Changuu Island. See giant Aldabra tortoises, old prison building, swimming and snorkelling.",
+        "Return to Stone Town for overnight.",
+        "Meals: Breakfast",
+        "Accommodation: Stone Town hotel"
+      ],
+      [
+        "Day 3: Stone Town - Spice Farm Tour - Beach Resort",
+        "After breakfast, check out and drive to spice farm. Guided tour, see cloves, vanilla, cinnamon, nutmeg, black pepper, lemongrass, tropical fruits. Taste fresh fruits and Swahili lunch at farm.",
+        "After lunch, transfer to beach resort in Nungwi / Kendwa / Matemwe, 1 - 1.5 hours. Check in, e.g. Amaan Bungalows Nungwi / Kendwa Rocks / Next Paradise Matemwe. Afternoon swimming and beach relax.",
+        "Meals: Breakfast, Lunch, Dinner",
+        "Accommodation: Beach resort"
+      ],
+      [
+        "Day 4: Mnemba Atoll Snorkelling + Beach",
+        "After breakfast, boat trip to Mnemba Atoll marine reserve, best snorkelling in Zanzibar. Colourful coral reef, tropical fish, starfish, chance to see dolphins. Fresh fruit on boat.",
+        "Return to hotel for lunch and free afternoon at beach, swimming pool.",
+        "Optional: Sunset dhow cruise.",
+        "Meals: Breakfast, Dinner",
+        "Accommodation: Beach resort"
+      ],
+      [
+        "Day 5: Free Day at Beach",
+        "Full day relax at white sand beach. No activities planned.",
+        "Optional activities at extra cost: Safari Blue full day, diving, Jozani Forest red colobus monkeys, quad bike, kite surfing in Paje, massage and spa.",
+        "Meals: Breakfast, Dinner",
+        "Accommodation: Beach resort"
+      ],
+      [
+        "Day 6: Beach Resort - Zanzibar Airport ZNZ",
+        "After breakfast, free time depending on flight time. Transfer to Zanzibar Airport for departure flight, or to ferry port for Dar es Salaam.",
+        "Meals: Breakfast"
+      ]
+    ],
+    "included": [
+      "Pick up and drop off Zanzibar Airport",
+      "All transfers in air-conditioned vehicle",
+      "2 nights Stone Town hotel, bed and breakfast",
+      "3 nights beach resort, half board: breakfast and dinner",
+      "Stone Town guided tour",
+      "Prison Island boat and entrance fees",
+      "Spice farm tour with Swahili lunch",
+      "Mnemba Atoll snorkelling boat, equipment and fruit",
+      "Professional English speaking guide",
+      "Government taxes"
+    ],
+    "excluded": [
+      "International and domestic flights",
+      "Tanzania visa",
+      "Mandatory Zanzibar travel insurance, $44 per person",
+      "Infrastructure levy, $5 per person per night, paid at hotel",
+      "Lunch on Day 1, 2, 4, 5, 6, drinks",
+      "Tips for guide and driver",
+      "Optional activities, personal expenses"
+    ]
+  },
+  "machame": {
+    "title": "Kilimanjaro via Machame",
+    "group": "Kilimanjaro",
+    "price": 2650,
+    "high": null,
+    "days": 7,
+    "summary": "Camp under canvas on the Shira Plateau and climb the Barranco Wall on the way to Uhuru Peak.",
+    "itinerary": [
+      [
+        "Arrival Day: Kilimanjaro Airport JRO - Moshi or Arusha",
+        "Pick up from JRO, transfer to Moshi town, or Arusha  45 minutes. Check in at standard hotel, e.g. Chanya Lodge / Parkview Inn. Climb briefing and equipment check with your guide. Dinner and overnight.",
+        "Meals: Dinner",
+        "Altitude: Moshi 890m"
+      ],
+      [
+        "Day 1: Moshi - or Arusha/Machame Gate 1,800m - Machame Camp 3,000m",
+        "Drive to Machame Gate for registration. Start trek through lush rainforest, monkeys and birds. Picnic lunch on trail. Arrive camp late afternoon, hot wash, dinner.",
+        "Distance: 11 km | Time: 5-7 hours | Habitat: Rainforest",
+        "Meals: Breakfast, Lunch, Dinner"
+      ],
+      [
+        "Day 2: Machame Camp 3,000m - Shira 2 Camp 3,850m",
+        "Steep climb out of forest into moorland. Cross Shira Ridge to Shira Plateau with views of Kibo Peak. Lunch at camp, afternoon rest and acclimatisation walk.",
+        "Distance: 5 km | Time: 4-6 hours | Habitat: Moorland",
+        "Meals: Breakfast, Lunch, Dinner"
+      ],
+      [
+        "Day 3: Shira 2 Camp 3,850m - Lava Tower 4,600m - Barranco Camp 3,900m",
+        "Important acclimatisation day. Climb high to Lava Tower for lunch, then descend to Barranco Valley. Giant lobelias and senecios, views of Breach Wall. Sleep low.",
+        "Distance: 10 km | Time: 6-8 hours | Habitat: Alpine Desert",
+        "Meals: Breakfast, Lunch, Dinner"
+      ],
+      [
+        "Day 4: Barranco Camp 3,900m - Karanga Camp 4,035m",
+        "Scramble up the Barranco Wall, easy with guide support, then walk through valleys to Karanga. Lunch at camp, rest. This short day is the advantage of the 7-day itinerary.",
+        "Distance: 5 km | Time: 4-5 hours",
+        "Meals: Breakfast, Lunch, Dinner"
+      ],
+      [
+        "Day 5: Karanga Camp 4,035m - Barafu Camp 4,673m",
+        "Walk to Barafu, base camp for summit. Lunch, rest, prepare summit gear. Early dinner and sleep at 19:00.",
+        "Distance: 4 km | Time: 4-5 hours | Habitat: Alpine Desert",
+        "Meals: Breakfast, Lunch, Dinner"
+      ],
+      [
+        "Day 6: Barafu Camp 4,673m - Uhuru Peak 5,895m - Mweka Camp 3,100m",
+        "Wake up 23:30, tea and biscuits. Start summit at 00:00 with headlamps. Climb to Stella Point 5,756m on crater rim, then 1 hour to Uhuru Peak 5,895m, highest point in Africa, for sunrise. Photos, descend to Barafu for lunch and rest, continue down to Mweka Camp.",
+        "Distance: 5 km up, 12 km down | Time: 12-16 hours",
+        "Meals: Breakfast, Lunch, Dinner"
+      ],
+      [
+        "Day 7: Mweka Camp 3,100m - Mweka Gate 1,640m - Moshi or Arusha",
+        "Descend through rainforest to Mweka Gate. Receive summit certificates, tip ceremony. Transfer to Moshi hotel for shower and celebration dinner.",
+        "Distance: 10 km | Time: 3-4 hours",
+        "Meals: Breakfast, Lunch"
+      ],
+      [
+        "Departure Day: Moshi or Arusha  - JRO",
+        "Transfer to Kilimanjaro Airport for your flight."
+      ]
+    ],
+    "included": [
+      "Airport pick up and drop off JRO - Moshi or Arusha",
+      "2 nights standard hotel in Moshi, bed and breakfast",
+      "All Kilimanjaro National Park fees, camping / hut fees, rescue fees",
+      "Professional licensed mountain guide, assistant guide, cook and porters",
+      "All meals on mountain, drinking water",
+      "Quality tents for Machame, huts for Marangu",
+      "Mess tent, tables, chairs, private toilet tent for Machame",
+      "Emergency oxygen, first aid kit, pulse oximeter daily health checks",
+      "Government taxes"
+    ],
+    "excluded": [
+      "International and domestic flights",
+      "Tanzania visa",
+      "Travel insurance covering trekking to 6,000m, mandatory",
+      "Tips for mountain crew, recommended $250 - $300 per climber total",
+      "Personal climbing gear, available for rent in Moshi or Arusha",
+      "Lunch and dinner in Moshi, or Arusha drinks, personal expenses"
+    ]
+  },
+  "marangu": {
+    "title": "Kilimanjaro via Marangu",
+    "group": "Kilimanjaro",
+    "price": 2520,
+    "high": null,
+    "days": 6,
+    "summary": "Walk through rainforest and alpine desert, staying in mountain huts at Mandara, Horombo and Kibo.",
+    "itinerary": [
+      [
+        "Arrival Day: Kilimanjaro Airport JRO - Moshi or Arusha",
+        "Pick up from JRO, transfer to Moshi or Arusha Check in standard hotel. Briefing and gear check. Dinner and overnight.",
+        "Meals: Dinner"
+      ],
+      [
+        "Day 1: Moshi - Marangu Gate 1,870m - Mandara Hut 2,720m",
+        "Drive to Marangu Gate, registration. Trek through rainforest to Mandara Hut. Optional walk to Maundi Crater for views. Dinner at hut.",
+        "Distance: 8 km | Time: 4-5 hours | Habitat: Rainforest",
+        "Meals: Breakfast, Lunch, Dinner"
+      ],
+      [
+        "Day 2: Mandara Hut 2,720m - Horombo Hut 3,720m",
+        "Leave forest, walk through moorland with giant lobelias. Views of Mawenzi Peak and Kibo Peak. Lunch en route.",
+        "Distance: 12 km | Time: 6-8 hours | Habitat: Moorland",
+        "Meals: Breakfast, Lunch, Dinner"
+      ],
+      [
+        "Day 3: Acclimatisation Day at Horombo Hut 3,720m",
+        "Rest day for acclimatisation. Walk to Zebra Rocks 4,020m and back, or towards Mawenzi. Return to Horombo for lunch and dinner. This day increases summit success.",
+        "Distance: 5 km | Time: 3-4 hours",
+        "Meals: Breakfast, Lunch, Dinner"
+      ],
+      [
+        "Day 4: Horombo Hut 3,720m - Kibo Hut 4,703m⁸",
+        "Walk across the Saddle, alpine desert between Mawenzi and Kibo. Arrive Kibo Hut, base camp. Rest, early dinner, prepare summit gear, sleep early.",
+        "Distance: 10 km | Time: 6-8 hours | Habitat: Alpine Desert",
+        "Meals: Breakfast, Lunch, Dinner"
+      ],
+      [
+        "Day 5: Kibo Hut 4,703m - Uhuru Peak 5,895m - Horombo Hut 3,720m",
+        "Wake up 23:30. Start summit at 00:00. Steep climb to Gilman's Point 5,685m on crater rim, then walk to Uhuru Peak 5,895m for sunrise. Descend to Kibo for lunch and rest, continue to Horombo Hut.",
+        "Distance: 6 km up, 16 km down | Time: 13-16 hours",
+        "Meals: Breakfast, Lunch, Dinner"
+      ],
+      [
+        "Day 6: Horombo Hut 3,720m - Marangu Gate 1,870m - Moshi or Arusha",
+        "Descend through moorland and rainforest, passing Mandara Hut. Lunch at gate, receive certificates. Transfer to Moshi hotel.",
+        "Distance: 20 km | Time: 5-7 hours",
+        "Meals: Breakfast, Lunch"
+      ],
+      [
+        "Departure Day: Moshi  or Arusha - JRO",
+        "Transfer to Kilimanjaro Airport."
+      ]
+    ],
+    "included": [
+      "Airport pick up and drop off JRO - Moshi or Arusha",
+      "2 nights standard hotel in Moshi, bed and breakfast",
+      "All Kilimanjaro National Park fees, camping / hut fees, rescue fees",
+      "Professional licensed mountain guide, assistant guide, cook and porters",
+      "All meals on mountain, drinking water",
+      "Quality tents for Machame, huts for Marangu",
+      "Mess tent, tables, chairs, private toilet tent for Machame",
+      "Emergency oxygen, first aid kit, pulse oximeter daily health checks",
+      "Government taxes"
+    ],
+    "excluded": [
+      "International and domestic flights",
+      "Tanzania visa",
+      "Travel insurance covering trekking to 6,000m, mandatory",
+      "Tips for mountain crew, recommended $250 - $300 per climber total",
+      "Personal climbing gear, available for rent in Moshi or Arusha",
+      "Lunch and dinner in Moshi, or Arusha drinks, personal expenses"
+    ]
+  }
+}

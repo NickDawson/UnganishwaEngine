@@ -13,18 +13,19 @@
     <nav aria-label="Main navigation">
       <a href="{{ url_for('index') }}#briefing">News</a>
       <a href="{{ url_for('index') }}#discover">Explore the region</a>
+      <a href="/travel"{% if request.endpoint == "travel" %} aria-current="page"{% endif %}>Travel</a>
       <a href="/about"{% if request.path == '/about' %} aria-current="page"{% endif %}>About</a>
       <a href="{{ url_for('ads.advertise') }}"{% if request.endpoint == 'ads.advertise' %} aria-current="page"{% endif %}>Advertise with us</a>
       <a href="{{ url_for('search') }}"{% if request.endpoint == 'search' %} aria-current="page"{% endif %}>Search</a>
     </nav>
-    <div class="public-language">
+    {% if request.endpoint != "travel" %}<div class="public-language">
       <label for="edition-language">Language</label>
       <select id="edition-language" onchange="location.href=this.selectedOptions[0].dataset.url">
         {% for item, url in language_urls.items() %}
         <option value="{{ item }}" data-url="{{ url }}" {% if item == language %}selected{% endif %}>{{ item }}</option>
         {% endfor %}
       </select>
-    </div>
+    </div>{% endif %}
   </div>
 </header>
 {% endblock %}
@@ -33,7 +34,7 @@
   <div class="container">
     <div class="edition-footer-grid">
       <div>{{ wordmark() }}<p>News and perspectives from East Africa.</p></div>
-      <nav aria-label="News"><strong>News</strong><a href="{{ url_for('index') }}#briefing">Top stories</a><a href="{{ url_for('index') }}#latest">Latest stories</a><a href="{{ url_for('search') }}">Search the region</a><a href="{{ url_for('index') }}#download-app">Download the app</a></nav>
+      <nav aria-label="News"><strong>News</strong><a href="/travel">Travel</a><a href="{{ url_for('index') }}#briefing">Top stories</a><a href="{{ url_for('index') }}#latest">Latest stories</a><a href="{{ url_for('search') }}">Search the region</a><a href="{{ url_for('index') }}#download-app">Download the app</a></nav>
       <nav aria-label="Countries"><strong>Explore the region</strong>
         {% for key, info in public_countries.items() %}<a href="{{ url_for('edition', country=key, topic_slug='top-stories', language=language|default('Original')) }}#briefing">{{ info.name }}</a>{% endfor %}
       </nav>
