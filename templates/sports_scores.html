@@ -6,6 +6,9 @@
     <h1>Score Prediction</h1>
     {% if key %}<a class="dashboard-primary" href="{{ url_for('sports.original',key=key) }}">Download image</a>{% endif %}
   </header>
+  {% with configured=connected, stored=false %}
+    {% include '_sports_api_key.html' %}
+  {% endwith %}
   <section class="dashboard-panel">
     <form method="get" class="d-flex gap-2 align-items-center">
       <input type="date" name="day" value="{{ day }}" required aria-label="Match date" class="form-control w-auto">

@@ -27,15 +27,7 @@
     </form>
     {% endif %}
   </section>
-  <form method="post" class="dashboard-panel sports-editor" autocomplete="off">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <h2>{{ 'Replace' if configured or stored else 'Connect' }} API key</h2>
-    <label>API-Football key
-      <input class="form-control" type="password" name="api_key" maxlength="256" autocomplete="new-password" spellcheck="false" required placeholder="Paste your new key">
-    </label>
-    <small>Find your direct key in the <a href="https://dashboard.api-football.com/" target="_blank" rel="noopener noreferrer">API-Football dashboard</a> under Account → My Access. The key is verified before saving and never displayed again.</small>
-    <div><button class="dashboard-primary" name="action" value="save">Test &amp; save</button></div>
-  </form>
+  {% include '_sports_api_key.html' %}
   {% if stored %}
   <details class="dashboard-panel">
     <summary>Remove saved API key</summary>
