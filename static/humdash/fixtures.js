@@ -11,7 +11,7 @@ async function refreshFixtures() {
         if (!latest) return;
         const usage = page.querySelector('#fixture-usage');
         if (usage) document.querySelector('#fixture-usage').replaceWith(usage);
-        board.querySelector('button').disabled = page.querySelector('[data-fixture-board] button').disabled;
+        board.querySelector('#fixture-sync').disabled = page.querySelector('#fixture-sync').disabled;
         const select = board.querySelector('select');
         if (select.value === '' && !select.matches(':focus')) select.replaceWith(page.querySelector('[data-fixture-board] select'));
         if (!results.contains(document.activeElement) && latest.innerHTML !== results.innerHTML) {

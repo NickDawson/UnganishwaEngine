@@ -228,6 +228,19 @@ class NewsroomTests(unittest.TestCase):
         self.assertIn('English Home', page.text)
         self.assertIn('value="epl" selected', page.text)
         self.assertEqual(page.text.count('England · Premier League (EPL)'), 1)
+        self.assertEqual(get.call_count, 1)
+        item['fixture']['date'] = '2027-01-02T15:00:00+00:00'
+        item['fixture']['id'] = 93
+        get.return_value.json.side_effect = [dict(response=[],results=0,errors=[]),
+                                              dict(response=[item],results=1,errors=[])]
+        page = self.client.post('/admin/sports/fixtures?day=2026-12-31&status=Live',
+            data=dict(day='2027-01-02',competition='epl',csrf_token=self.token()),follow_redirects=True)
+        self.assertIn('English Home', page.text)
+        self.assertEqual(get.call_args.kwargs['params'], dict(date='2027-01-02',
+            timezone='Africa/Dar_es_Salaam',league='39',season=2026))
+        get.return_value.json.side_effect = [dict(response=[],results=0,errors=[])] * 2
+        empty = self.client.post(url,data=dict(csrf_token=self.token()),follow_redirects=True)
+        self.assertIn('0 EPL matches for 2026-12-30', empty.text)
 
     @patch.dict(os.environ, API_FOOTBALL_KEY='test-only', FOOTBALL_DAILY_LIMIT='15', FOOTBALL_LEAGUE_IDS='')
     @patch('sports_fixtures.requests.get')

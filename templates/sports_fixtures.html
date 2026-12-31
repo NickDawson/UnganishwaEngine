@@ -4,11 +4,10 @@
 <main class="admin-dashboard sports-admin" data-fixture-board>
   <header class="dashboard-heading">
     <h1>Fixtures &amp; live scores</h1>
-    <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="dashboard-primary" {% if not configured or used >= limit %}disabled{% endif %}>Sync {{ day }}</button>
-    </form>
   </header>
+  {% for message in get_flashed_messages(category_filter=['fixture-sync']) %}
+  <p role="status">{{ message }}</p>
+  {% endfor %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   {% if not configured %}<p class="dashboard-panel">API-Football is not connected. Open <a href="{{ url_for('sports.settings') }}">Sports settings</a> to enable sync. Cached fixtures remain available.</p>{% endif %}
   <section class="dashboard-panel">
@@ -22,10 +21,10 @@
         <option value="">All competitions</option>
         {% for key,label in leagues.items() %}<option value="{{ key }}" {% if competition==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select></label>
-      <input type="hidden" name="status" value="{{ selected }}">
       <button class="dashboard-primary">Apply</button>
+      <button type="submit" id="fixture-sync" formmethod="post" name="csrf_token" value="{{ csrf_token() }}" class="dashboard-primary" {% if not configured or used >= limit %}disabled{% endif %}>Sync</button>
     </form>
-    <small id="fixture-usage">API-Football · {{ used }} / {{ limit }} local requests today (UTC). Sync uses one request. Match status reflects the last sync.</small>
+    <small id="fixture-usage">API-Football · {{ used }} / {{ limit }} local requests today (UTC). Sync uses one request. If EPL is selected and missing, Sync checks it directly with one extra request. Match status reflects the last sync.</small>
   </section>
   <div id="fixture-results" aria-live="polite">
     <nav class="fixture-status" aria-label="Match status">
@@ -46,7 +45,7 @@
         <small class="{{ 'fixture-live' if match.category=='Live' else '' }}" title="{{ match.description }}">{{ match.code }}{% if match.category=='Live' and match.elapsed != none %} {{ match.elapsed }}′{% endif %}</small>
       </div>
     {% else %}
-      <p class="dashboard-panel">{% if snapshot %}No fixtures match this selection in the last snapshot.{% else %}Sync this date to load available matches.{% endif %}</p>
+      <p class="dashboard-panel">{% if counts['All'] %}No {{ selected }} matches. Select All to see all {{ counts['All'] }} fixtures.{% elif snapshot and competition=='epl' %}No EPL fixtures saved for {{ day }} (East Africa time). Try another match date.{% elif snapshot %}No fixtures match this selection in the last snapshot.{% else %}Sync this date to load available matches.{% endif %}</p>
     {% endfor %}
   </div>
 </main>

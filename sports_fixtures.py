@@ -7,7 +7,7 @@ import time
 
 import click
 import requests
-from flask import abort, redirect, render_template, request, url_for
+from flask import abort, flash, redirect, render_template, request, url_for
 
 from sports_directory import clean, normalize
 from football_statistics import register_stats
@@ -161,6 +161,11 @@ def register_fixtures(app, bp, room, zone, preview):
             data = response.json()
             paging = data.get('paging',{})
             pages = paging.get('total',1)
+            errors = data.get('errors')
+            if isinstance(errors, dict) and errors.get('plan'):
+                raise SyncError('Provider declined this request under your API-Football plan. Check date and season access.')
+            if isinstance(errors, dict) and ('rateLimit' in errors or 'requests' in errors):
+                raise SyncError('API-Football request limit reached. Check your provider quota before retrying.')
             if (data.get('errors') or type(pages) is not int or not 0 <= pages <= (10 if path=='/odds' else 1)
                     or paging.get('current',1) != params.get('page',1)):
                 raise SyncError('Provider declined or returned an incomplete request. Check plan and season access.')
@@ -186,10 +191,15 @@ def register_fixtures(app, bp, room, zone, preview):
     load_odds = register_odds(bp, room, zone, fetch, SyncError, positive, get_key)
     sync_followed = register_stats(bp, room, fetch, SyncError, positive, get_key)
 
-    def sync(day):
-        rows, updated = fetch('', {'date':day.isoformat(),'timezone':'Africa/Dar_es_Salaam'})
+    def sync(day, check_epl=False):
+        params = {'date':day.isoformat(),'timezone':'Africa/Dar_es_Salaam'}
+        rows, updated = fetch('', params)
         try:
             selected = [r for r in rows if included(r['league'])]
+            if check_epl and not any(str(r['league']['id']) == EPL_ID for r in selected):
+                season = day.year if day.month >= 7 else day.year - 1
+                extra, _ = fetch('', dict(params, league=EPL_ID, season=season))
+                selected.extend(r for r in extra if str(r['league']['id']) == EPL_ID)
             with room.db() as db:
                 lock(db)
                 for row in selected:
@@ -197,6 +207,8 @@ def register_fixtures(app, bp, room, zone, preview):
                 sql(db, """INSERT INTO football_sync VALUES (?,?) ON CONFLICT(day)
                     DO UPDATE SET updated=excluded.updated WHERE football_sync.updated<=excluded.updated""",
                     (day.isoformat(),updated))
+            if check_epl and not any(str(r['league']['id']) == EPL_ID for r in selected):
+                flash(f'API-Football returned 0 EPL matches for {day} on both requests.', 'fixture-sync')
             return len(selected)
         except (ValueError,KeyError,AttributeError,TypeError,OverflowError):
             raise SyncError('Unexpected football data. Previous data was retained.') from None
@@ -208,18 +220,21 @@ def register_fixtures(app, bp, room, zone, preview):
     def fixtures():
         today = datetime.now(zone).date()
         try:
-            day = date.fromisoformat(request.args.get('day',today.isoformat()))
+            day = date.fromisoformat(request.form.get('day', request.args.get('day',today.isoformat())))
             dates = [(day+timedelta(days=n)).isoformat() for n in (-1,1)]
         except (ValueError,OverflowError):
             abort(400)
         selected = request.args.get('status','All')
-        competition = request.args.get('competition','')
+        competition = request.form.get('competition', request.args.get('competition',''))
         if selected not in GROUPS:
             abort(400)
         error = None
         if request.method == 'POST':
             try:
-                sync(day)
+                selected = "All"
+                count = sync(day, check_epl=competition == "epl")
+                if competition == "epl":
+                    flash(f'Sync saved {count} fixtures across all competitions for {day}.', 'fixture-sync')
                 return redirect(url_for('sports.fixtures',day=day.isoformat(),status=selected,competition=competition))
             except SyncError as exc:
                 error = str(exc)
