@@ -1,5 +1,5 @@
 {% extends 'public_base.html' %}
-{% macro story(article, class_name, show_summary=false) %}
+{% macro story(article, class_name, show_summary=false, show_source=false) %}
 <article class="{{ class_name }}">
   <h3><a href="{{ article.link|default('#') }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a></h3>
   {% if show_summary %}
@@ -7,7 +7,7 @@
     {% if summary %}<p class="edition-story-summary">{{ summary|truncate(245) }}</p>{% endif %}
   {% endif %}
   {% set published = article.published|edition_publication %}
-  <p class="edition-story-meta"><span>Sources</span>{% if published %} <span aria-hidden="true">·</span> {{ published }}{% endif %}</p>
+  <p class="edition-story-meta"><span>{{ article.source if show_source and article.source else 'Sources' }}</span>{% if published %} <span aria-hidden="true">·</span> {{ published }}{% endif %}</p>
 </article>
 {% endmacro %}
 {% macro topic_link(item, label) %}
@@ -78,11 +78,11 @@
       {% set featured = page == 1 and not query %}
       {% if featured %}
       <div class="edition-cards{% if articles|length == 1 %} edition-single-lead{% endif %}">
-        {{ story(articles[0], 'edition-card edition-main-story', true) }}
+        {{ story(articles[0], 'edition-card edition-main-story', true, show_source=true) }}
         {% if articles|length > 1 %}
         <div class="edition-side-stories">
           {% for article in articles[1:3] %}
-          {{ story(article, 'edition-card') }}
+          {{ story(article, 'edition-card', show_source=true) }}
           {% endfor %}
         </div>
         {% endif %}
