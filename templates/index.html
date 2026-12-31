@@ -7,7 +7,7 @@
     {% if summary %}<p class="edition-story-summary">{{ summary|truncate(245) }}</p>{% endif %}
   {% endif %}
   {% set published = article.published|edition_publication %}
-  <p class="edition-story-meta"><span>{{ article.source }}</span>{% if published %} <span aria-hidden="true">·</span> {{ published }}{% endif %}</p>
+  <p class="edition-story-meta"><span>Sources</span>{% if published %} <span aria-hidden="true">·</span> {{ published }}{% endif %}</p>
 </article>
 {% endmacro %}
 {% macro topic_link(item, label) %}

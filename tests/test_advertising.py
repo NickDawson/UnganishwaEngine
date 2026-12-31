@@ -46,8 +46,13 @@ class CampaignTests(TestCase):
             self.client.head(url)
             for code in ('KE', 'TZ', 'KE', 'XX'):
                 self.assertEqual(self.client.get(url, headers={'CF-IPCountry': code}).status_code, 302)
+            for peer, forwarded in [('41.59.1.1', '8.8.8.8'), ('127.0.0.1', '196.13.121.10'),
+                                    ('2001:4860:4860::8888', '41.59.1.1')]:
+                response = self.client.get(url, environ_base={'REMOTE_ADDR': peer},
+                                           headers={'X-Forwarded-For': forwarded})
+                self.assertEqual(response.status_code, 302)
         page = self.client.get('/admin/ads').get_data(as_text=True)
-        for label, total in [('Kenya</span>', 2), ('Tanzania</span>', 1),
+        for label, total in [('Kenya</span>', 3), ('Tanzania</span>', 2), ('United States</span>', 1),
                              ('Unknown</span>', 1), ('Before tracking', 3)]:
             self.assertIn(f'{label} · <strong>{total}</strong>', page)
 

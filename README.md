@@ -260,7 +260,15 @@ Unknown/private addresses and unavailable geolocation are labeled **Unknown
 country**. Country codes outside the covered news countries are displayed as ISO
 codes. Historical visits cannot be geolocated retroactively.
 
-Choose one geolocation setup:
+Ad clicks use the bundled GeoIP2Fast IPv4/IPv6 country database when no
+GEOIP_DATABASE_PATH is set and no trusted country header is available.
+Update the bundled data periodically by upgrading the pinned package.
+Ads Manager displays country names for ISO codes. Existing Unknown clicks
+cannot be recovered. Behind a reverse proxy, configure GEO_TRUSTED_PROXY_CIDRS
+for the actual proxy hops and ensure they append the client IP to X-Forwarded-For.
+Otherwise clicks may show Unknown or the proxy's country.
+
+For page analytics or to override the bundled ad lookup, choose one setup:
 
 1. **Cloudflare:** enable IP Geolocation and set `GEO_COUNTRY_HEADER=CF-IPCountry`.
    Set `GEO_TRUSTED_PROXY_CIDRS` to the comma-separated CIDRs of the immediate

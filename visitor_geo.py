@@ -1,4 +1,6 @@
 """Approximate visitor country without persisting or sending IPs to third parties."""
+from functools import lru_cache
+from pathlib import Path
 import ipaddress
 import os
 import re
@@ -14,7 +16,14 @@ def trusted_peer(address):
         return False
 
 
-def visitor_country(request):
+@lru_cache(maxsize=1)
+def bundled_database():
+    import geoip2fast
+    path = Path(geoip2fast.__file__).with_name('geoip2fast-ipv6.dat.gz')
+    return geoip2fast.GeoIP2Fast(geoip2fast_data_file=str(path))
+
+
+def visitor_country(request, *, bundled=False):
     peer = request.remote_addr or ''
     if trusted_peer(peer):
         if os.environ.get('GEO_COUNTRY_HEADER') == 'CF-IPCountry':
@@ -26,11 +35,14 @@ def visitor_country(request):
         while chain and trusted_peer(peer):
             peer = chain.pop()
     path = os.environ.get('GEOIP_DATABASE_PATH', '').strip()
-    if not path:
-        return 'Unknown'
     try:
         if not ipaddress.ip_address(peer).is_global:
             return 'Unknown'
+        if not path:
+            if not bundled:
+                return 'Unknown'
+            code = bundled_database().lookup(peer).country_code
+            return code if re.fullmatch('[A-Z]{2}', code) else 'Unknown'
         import geoip2.database
         import geoip2.errors
         with geoip2.database.Reader(path) as reader:
