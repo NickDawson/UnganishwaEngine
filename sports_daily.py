@@ -22,7 +22,7 @@ def select_picks(games, limit):
     return sorted(picks[:limit], key=lambda p: p['kickoff'])
 
 
-def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load_odds, load_squad, credentials):
+def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load_odds, load_squad, credentials, international):
     sql = room.sql
 
     def lock(db):
@@ -147,12 +147,31 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
         now = datetime.now(timezone.utc)
         today = now.astimezone(zone).date().isoformat()
         try:
-            day = date.fromisoformat(request.args.get('day', today)).isoformat()
+            day = date.fromisoformat(request.form.get('day', request.args.get('day', today))).isoformat()
         except ValueError:
             abort(400)
         connected = bool(get_key())
-        if request.method == 'POST':
-            if not connected:
+        leagues = {}
+        odds_connected = bool(credentials('odds'))
+        mode = request.args.get('mode')
+        if request.method == 'POST' and mode in ('leagues','international'):
+            if day < today:
+                abort(400)
+            try:
+                sport = request.form.get('sport') if mode == 'international' else None
+                if mode == 'international' and not sport:
+                    abort(400)
+                result = international(date.fromisoformat(day), sport)
+                if sport:
+                    flash(result, 'score-ok')
+                    return redirect(url_for('sports.scores', day=day), code=303)
+                leagues = result
+                if not leagues:
+                    flash('No active football leagues returned by The Odds API.', 'score-error')
+            except sync_error as exc:
+                flash(str(exc), 'score-error')
+        elif request.method == 'POST':
+            if not connected and not (odds_connected and request.form.get('fixture')):
                 return redirect(url_for('sports.settings'), code=303)
             if day < today:
                 abort(400)
@@ -259,7 +278,7 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
         return render_template('sports_scores.html',day=day,picks=picks,key=key,
                                reason=reason, connected=connected, can_sync=day>=today,
                                paused=paused, pending=pending, api_football=bool(credentials()),
-                               odds_connected=bool(credentials('odds')), fd=bool(credentials('fd')))
+                               leagues=leagues, odds_connected=odds_connected, fd=bool(credentials('fd')))
 
     @bp.route('/daily',methods=['GET','POST'])
     def daily():

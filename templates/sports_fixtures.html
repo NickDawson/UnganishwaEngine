@@ -41,7 +41,7 @@
       <div class="fixture-row">
         <small>{{ match.kickoff|east_africa_time('%H:%M') }}</small>
         <a href="{{ url_for('sports.entity',kind='teams',key=match.home) }}">{{ match.home_name }}</a>
-        <div class="fixture-stats-link"><strong>{% if match.home_goals != none and match.away_goals != none %}{{ match.home_goals }} – {{ match.away_goals }}{% else %}vs{% endif %}</strong><br>{% if not match.id.startswith('fd:') %}<a href="{{ url_for('sports.statistics',key=match.id) }}"><small>Stats →</small></a><br>{% endif %}<a href="{{ url_for('sports.odds',day=day,fixture=match.id) }}"><small>Odds →</small></a></div>
+        <div class="fixture-stats-link"><strong>{% if match.home_goals != none and match.away_goals != none %}{{ match.home_goals }} – {{ match.away_goals }}{% else %}vs{% endif %}</strong><br>{% if not match.id.startswith(('fd:', 'od:')) %}<a href="{{ url_for('sports.statistics',key=match.id) }}"><small>Stats →</small></a><br>{% endif %}<a href="{{ url_for('sports.odds',day=day,fixture=match.id) }}"><small>Odds →</small></a></div>
         <a href="{{ url_for('sports.entity',kind='teams',key=match.away) }}">{{ match.away_name }}</a>
         <small class="{{ 'fixture-live' if match.category=='Live' else '' }}" title="{{ match.description }}">{{ match.code }}{% if match.category=='Live' and match.elapsed != none %} {{ match.elapsed }}′{% endif %}</small>
       </div>

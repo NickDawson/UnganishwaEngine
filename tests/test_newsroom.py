@@ -64,6 +64,40 @@ class NewsroomTests(unittest.TestCase):
         with self.room.db() as db:
             return dict(self.room.sql(db, 'SELECT * FROM newsroom_articles').fetchone())
 
+    @patch.dict(os.environ, API_FOOTBALL_KEY='', FOOTBALL_DATA_KEY='', ODDS_API_KEY='league-test')
+    @patch('sports_providers.requests.get')
+    def test_international_score_import(self, get):
+        self.login()
+        day = (datetime.now(timezone.utc)+timedelta(days=2)).date().isoformat()
+        catalog = [dict(key='soccer_turkey_super_league',title='Turkey Super League',active=True),
+                   dict(key='soccer_usa_mls',title='MLS',active=True),
+                   dict(key='basketball_nba',title='NBA',active=True)]
+        def response(url, **kwargs):
+            if url.endswith('/sports/'):
+                return Mock(status_code=200,json=lambda:catalog)
+            sport = url.split('/')[-2]
+            home,away = ('Istanbul','Ankara') if sport==catalog[0]['key'] else ('Seattle','Miami')
+            odds = dict(key='h2h',outcomes=[dict(name=n,price=v) for n,v in
+                          [(home,2.1),('Draw',3.2),(away,3.4)]])
+            event = dict(id='abc',sport_key=sport,home_team=home,away_team=away,
+                         commence_time=day+'T17:00:00Z',
+                         bookmakers=[dict(key='demo',title='Demo',markets=[odds])])
+            return Mock(status_code=200,json=lambda:[event,dict(event,id='late',commence_time=day+'T22:00:00Z')])
+        get.side_effect = response
+        path = '/admin/sports/scores'
+        form = dict(day=day,csrf_token=self.token())
+        listing = self.client.post(path+'?mode=leagues',data=form)
+        self.assertIn('Turkey Super League',listing.text)
+        self.assertNotIn('basketball_nba',listing.text)
+        for sport in (catalog[0],catalog[1],catalog[0]):
+            page = self.client.post(path+'?mode=international',data=dict(form,sport=sport['key']),follow_redirects=True)
+            self.assertIn('Market estimate',page.text)
+        self.assertIn('Seattle',page.text)
+        self.assertIn('Istanbul',page.text)
+        self.assertEqual(len(BeautifulSoup(page.text,'html.parser').select('article.score-match')),2)
+        self.assertIn('Upcoming (2)',self.client.get('/admin/sports/fixtures?day='+day).text)
+        self.assertEqual(self.client.post(path+'?mode=international',data={'day':day}).status_code,400)
+
     @patch.dict(os.environ, API_FOOTBALL_KEY='', FOOTBALL_DATA_KEY='', ODDS_API_KEY='')
     @patch('sports_providers.requests.get')
     def test_additional_feeds(self, get):
@@ -103,6 +137,15 @@ class NewsroomTests(unittest.TestCase):
                          bookmakers=[dict(key='demo',title='Demo',markets=[market])])
             get.return_value.json.return_value = [event]
             path = '/admin/sports/scores?day='+day.isoformat()
+            with patch.dict(os.environ, API_FOOTBALL_KEY='suspended'):
+                get.side_effect = [Mock(status_code=status,json=Mock(return_value=data)) for status,data in [
+                    (400, {'message':'Invalid date range'}), (200, {'matches':[game]}),
+                    (200, {'matches':[]}), (200, {'errors':{'access':'Account suspended'}})]]
+                synced = self.client.post('/admin/sports/scores?day=2020-01-01',
+                                          data=dict(form, day=day.isoformat()), follow_redirects=True)
+                self.assertIn('Account suspended', synced.text)
+                self.assertIn('Arsenal FC', synced.text)
+                get.side_effect = None
             score = self.client.post(path,data=dict(form,fixture='fd:PL:53'),follow_redirects=True)
             self.assertIn('Market estimate',score.text)
             self.assertIn('soccer_epl/odds',get.call_args.args[0])

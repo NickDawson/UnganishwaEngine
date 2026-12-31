@@ -1,6 +1,7 @@
 """Admin-only API-Football daily snapshots. Browser reads never spend provider quota."""
 from datetime import date, datetime, timedelta, timezone
 import json
+import hashlib
 import os
 import secrets
 import time
@@ -15,7 +16,7 @@ from football_statistics import register_stats
 from sports_settings import register_settings
 from football_squads import register_squads
 from sports_daily import register_daily
-from football_odds import register_odds
+from football_odds import register_odds, parse_odds, save_odds
 
 ENDPOINT = 'https://v3.football.api-sports.io/fixtures'
 DOMESTIC = {'tanzania': ('ligi kuu bara', 'premier league'), 'kenya': ('fkf premier league', 'premier league'),
@@ -87,7 +88,7 @@ def register_fixtures(app, bp, room, zone, preview):
         sql(db, 'CREATE TABLE IF NOT EXISTS football_sync (day TEXT PRIMARY KEY, updated TEXT NOT NULL)')
 
     def entity(db, kind, item, region, prefix=''):
-        external = prefix + provider_id(item['id'])
+        external = prefix + (item['id'] if prefix == 'od:' else provider_id(item['id']))
         mapped = sql(db, 'SELECT entity_id FROM football_ids WHERE kind=? AND external_id=?',
                      (kind,external)).fetchone()
         if mapped:
@@ -121,7 +122,7 @@ def register_fixtures(app, bp, room, zone, preview):
         status = fixture['status']
         region = clean(league['country'])
         code = item.get('fd_code')
-        prefix = 'fd:' if code else ''
+        prefix = 'od:' if item.get('sport') else 'fd:' if code else ''
         competition = entity(db, 'competitions', league, region, prefix)
         if normalize(region) in ('world','africa','europe') or normalize(league['name']) in INTERNATIONAL:
             region = 'Unverified'
@@ -130,7 +131,8 @@ def register_fixtures(app, bp, room, zone, preview):
             raise ValueError('Duplicate team')
         for team in (home,away):
             sql(db, 'INSERT INTO sports_memberships VALUES (?,?) ON CONFLICT DO NOTHING', (team,competition))
-        fixture_id = provider_id(fixture['id'])
+        fixture_id = (f"od:{item['sport']}:{fixture['id']}" if item.get('sport')
+                      else provider_id(fixture['id']))
         if code:
             fixture_id = f'fd:{code}:{fixture_id}'
         numbers = [status.get('elapsed'), item['goals']['home'], item['goals']['away']]
@@ -145,6 +147,8 @@ def register_fixtures(app, bp, room, zone, preview):
             updated=excluded.updated WHERE football_fixtures.updated<=excluded.updated""",
             (fixture_id, day.isoformat(), kickoff.astimezone(timezone.utc).isoformat(),
              competition, home, away, clean(status['short'],12), clean(status['long']), *numbers, updated))
+
+        return fixture_id
 
     get_key = register_settings(bp, room)
 
@@ -168,6 +172,10 @@ def register_fixtures(app, bp, room, zone, preview):
             paging = data.get('paging',{})
             pages = paging.get('total',1)
             errors = data.get('errors')
+            if isinstance(errors, dict) and errors.get('access'):
+                if 'suspend' in str(errors['access']).lower():
+                    raise SyncError('Account suspended. Check the API-Football dashboard.')
+                raise SyncError('Access denied. Check account status and API key.')
             if isinstance(errors, dict) and errors.get('plan'):
                 raise SyncError('Provider declined this request under your API-Football plan. Check date and season access.')
             if isinstance(errors, dict) and ('rateLimit' in errors or 'requests' in errors):
@@ -185,7 +193,7 @@ def register_fixtures(app, bp, room, zone, preview):
             raise SyncError('Unexpected football data. Previous data was retained.') from None
 
     def fetch(path, params):
-        if str(params.get('fixture','')).startswith('fd:'):
+        if str(params.get('fixture','')).startswith(('fd:', 'od:')):
             raise SyncError('This feature requires an API-Football fixture.')
         key = get_key()
         rows, stamp, pages = fetch_page(path,params,key)
@@ -198,6 +206,60 @@ def register_fixtures(app, bp, room, zone, preview):
 
     load_odds = register_odds(bp, room, zone, fetch, SyncError, positive, get_key)
     sync_followed = register_stats(bp, room, fetch, SyncError, positive, get_key)
+
+    def identity(kickoff, home, away):
+        return kickoff, feeds.team(home), feeds.team(away)
+
+    def current_games(db, day):
+        return sql(db, """SELECT f.*,h.name AS home_name,a.name AS away_name
+            FROM football_fixtures f JOIN football_sync s ON s.day=f.day AND s.updated=f.updated
+            JOIN sports_entities h ON h.id=f.home JOIN sports_entities a ON a.id=f.away
+            WHERE f.day=?""", (day,)).fetchall()
+
+    def international(day, sport):
+        token = get_key('odds')
+        if not token:
+            raise SyncError('Connect The Odds API in Sports settings.')
+        try:
+            leagues = feeds.international_leagues(token)
+            if not sport:
+                return leagues
+            if sport not in leagues:
+                raise SyncError('Choose an active football league.')
+            now = datetime.now(timezone.utc)
+            events = list(feeds.international_events(token, sport, day, zone, now))
+            if not events:
+                raise SyncError(f'No upcoming games offered for {leagues[sport]} on {day} EAT.')
+            stamp = now.isoformat()
+            with room.db() as db:
+                lock(db)
+                sql(db, 'INSERT INTO football_sync VALUES (?,?) ON CONFLICT DO NOTHING',
+                    (day.isoformat(),stamp))
+                snapshot = sql(db,'SELECT updated FROM football_sync WHERE day=?',
+                               (day.isoformat(),)).fetchone()['updated']
+                existing = {identity(r['kickoff'],r['home_name'],r['away_name']):r
+                            for r in current_games(db, day.isoformat())}
+                for event, kickoff in events:
+                    match = existing.get(identity(kickoff,event['home_team'],event['away_team']))
+                    if not match or match['id'].startswith('od:'):
+                        teams = {}
+                        for side in ('home','away'):
+                            name = clean(event[side+'_team'])
+                            uid = hashlib.sha256((sport+'|'+normalize(name)).encode()).hexdigest()[:24]
+                            teams[side] = dict(id=uid,name=name)
+                        item = dict(sport=sport,teams=teams,goals=dict(home=None,away=None),
+                            league=dict(id=sport,name=leagues[sport],country='International'),
+                            fixture=dict(id=event['id'],date=kickoff,status=dict(short='NS',long='Not started')))
+                        key = store(db,item,day,snapshot)
+                        match = sql(db,'SELECT * FROM football_fixtures WHERE id=?',(key,)).fetchone()
+                    books = parse_odds(feeds.event_prices(event,match['id']),match['id'])
+                    if books:
+                        save_odds(sql,db,match,stamp,books)
+            return f'{leagues[sport]} · {len(events)} upcoming matches on {day} EAT.'
+        except feeds.FeedError as exc:
+            raise SyncError(str(exc)) from None
+        except (ValueError,KeyError,TypeError,AttributeError):
+            raise SyncError('Unexpected international match data. Check the league and date.') from None
 
     def sync(day, check_epl=False):
         params = {'date':day.isoformat(),'timezone':'Africa/Dar_es_Salaam'}
@@ -237,8 +299,27 @@ def register_fixtures(app, bp, room, zone, preview):
                     flash('Partial sync. ' + ' '.join(errors), category)
             with room.db() as db:
                 lock(db)
+                # A normal refresh must not hide manually imported international games.
+                extras = [r for r in current_games(db, day.isoformat())
+                          if r['id'].startswith('od:') and r['kickoff'] > updated]
+                seen = {}
                 for row in selected:
-                    store(db,row,day,updated)
+                    stored_id = store(db,row,day,updated)
+                    if extras:
+                        start = datetime.fromisoformat(row['fixture']['date'].replace('Z','+00:00'))
+                        seen[identity(start.astimezone(timezone.utc).isoformat(),
+                                      row['teams']['home']['name'],row['teams']['away']['name'])] = stored_id
+                for game in extras:
+                    replacement = seen.get(identity(game['kickoff'],game['home_name'],game['away_name']))
+                    if replacement:
+                        prices = sql(db,'SELECT * FROM football_odds WHERE fixture_id=? AND kickoff=?',
+                                     (game['id'],game['kickoff'])).fetchone()
+                        if prices:
+                            match = sql(db,'SELECT * FROM football_fixtures WHERE id=?',(replacement,)).fetchone()
+                            save_odds(sql,db,match,prices['updated'],json.loads(prices['payload']))
+                    else:
+                        sql(db,'UPDATE football_fixtures SET updated=? WHERE id=? AND updated=?',
+                            (updated,game['id'],game['updated']))
                 sql(db, """INSERT INTO football_sync VALUES (?,?) ON CONFLICT(day)
                     DO UPDATE SET updated=excluded.updated WHERE football_sync.updated<=excluded.updated""",
                     (day.isoformat(),updated))
@@ -252,7 +333,7 @@ def register_fixtures(app, bp, room, zone, preview):
     def connected():
         return bool(get_key('fd') or get_key())
 
-    run_daily = register_daily(app, bp, room, zone, preview, sync, SyncError, connected, load_odds, load_squad, get_key)
+    run_daily = register_daily(app, bp, room, zone, preview, sync, SyncError, connected, load_odds, load_squad, get_key, international)
 
     @bp.route('/fixtures', methods=['GET','POST'])
     def fixtures():
@@ -289,7 +370,7 @@ def register_fixtures(app, bp, room, zone, preview):
                        WHERE f.day=? ORDER BY c.region,c.name,f.kickoff,f.id""", (day.isoformat(),)).fetchall()
         leagues = {r['competition']:r['region']+' · '+r['league'] for r in rows}
         epl_key = epl['entity_id'] if epl else None
-        epl_keys = {r['competition'] for r in rows if r['id'].startswith('fd:PL:')}
+        epl_keys = {r['competition'] for r in rows if r['id'].startswith(('fd:PL:', 'od:soccer_epl:'))}
         if epl_key:
             epl_keys.add(epl_key)
         for league_key in epl_keys:

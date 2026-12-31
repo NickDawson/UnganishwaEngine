@@ -29,6 +29,10 @@ class FeedError(Exception):
     pass
 
 
+class DateRequestError(FeedError):
+    pass
+
+
 def read(provider, key, path, **params):
     name = NAMES[provider]
     headers = {}
@@ -40,6 +44,15 @@ def read(provider, key, path, **params):
         url = ODDS + path
     try:
         response = requests.get(url, params=params, headers=headers, timeout=(4, 12), allow_redirects=False)
+        if provider == 'fd' and response.status_code == 400:
+            try:
+                reason = response.json().get('message')
+            except (ValueError, AttributeError):
+                reason = None
+            if not isinstance(reason, str) or not reason.strip():
+                reason = 'Request rejected. Check date filters and subscription access.'
+            reason = ' '.join(reason.replace(key, '[redacted]').split())[:180]
+            raise DateRequestError(f'{name} HTTP 400 ({params.get("dateFrom", "matches")}): {reason}')
         if response.status_code != 200:
             hint = {401:'check key or credits', 403:'check plan and access',
                     429:'request limit reached', 404:'market unavailable'}.get(response.status_code, 'try later')
@@ -64,8 +77,15 @@ def verify(provider, key):
 
 def fixtures(key, day, zone):
     # EAT midnight is on the previous UTC date. Restrict the response locally too.
-    games = read('fd', key, '/matches', dateFrom=(day-timedelta(days=1)).isoformat(),
-                 dateTo=(day+timedelta(days=1)).isoformat())
+    previous = day - timedelta(days=1)
+    try:
+        games = read('fd', key, '/matches', dateFrom=previous.isoformat(),
+                     dateTo=(day+timedelta(days=1)).isoformat())
+    except DateRequestError:
+        # A local day spans two UTC dates. Only publish a complete snapshot.
+        games = read('fd', key, '/matches', dateFrom=day.isoformat(), dateTo=(day+timedelta(days=1)).isoformat())
+        games += read('fd', key, '/matches', dateFrom=previous.isoformat(), dateTo=day.isoformat())
+        games = list({game['id']: game for game in games}.values())
     result = []
     for game in games:
         start = datetime.fromisoformat(game['utcDate'].replace('Z','+00:00'))
@@ -118,7 +138,10 @@ def prices(key, sport, match):
             and datetime.fromisoformat(e['commence_time'].replace('Z','+00:00')) == kickoff]
     if len(hits) != 1:
         return []
-    event = hits[0]
+    return event_prices(hits[0], match['id'])
+
+
+def event_prices(event, fixture_id):
     labels = {event['home_team']:'Home', event['away_team']:'Away', 'Draw':'Draw'}
     books = []
     for book in event['bookmakers']:
@@ -131,4 +154,21 @@ def prices(key, sport, match):
                 bets.append(dict(name='Over/Under',values=[dict(value=f"{o['name']} {o['point']}",odd=o['price'])
                             for o in market['outcomes']]))
         books.append(dict(id=book['key'],name=book['title'],bets=bets))
-    return [dict(fixture=dict(id=match['id']),bookmakers=books)]
+    return [dict(fixture=dict(id=fixture_id),bookmakers=books)]
+
+
+def international_leagues(key):
+    return {sport['key']: sport['title'] for sport in read('odds', key, '/')
+            if sport.get('active') and not sport.get('has_outrights')
+            and re.fullmatch(r'soccer_[a-z0-9_]+', sport['key'])}
+
+
+def international_events(key, sport, day, zone, now):
+    events = market_page(key, sport, int(time.monotonic() // 300))
+    for event in events:
+        start = datetime.fromisoformat(event['commence_time'].replace('Z', '+00:00'))
+        if start <= now or start.astimezone(zone).date() != day:
+            continue
+        if event['sport_key'] != sport or not re.fullmatch('[a-zA-Z0-9-]+', event['id']):
+            raise ValueError('Unexpected event')
+        yield event, start.astimezone(timezone.utc).isoformat()

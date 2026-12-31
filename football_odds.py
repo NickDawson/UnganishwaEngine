@@ -71,9 +71,11 @@ def register_odds(bp, room, zone, fetch, sync_error, positive, get_key):
     def load_odds(match):
         key = match['id']
         token = get_key('odds')
-        fd = key.startswith('fd:')
+        fd = key.startswith(('fd:', 'od:'))
         sport = None
-        if fd:
+        if key.startswith('od:'):
+            sport = key.split(':')[1]
+        elif fd:
             sport = feeds.LEAGUES[key.split(':')[1]][1]
         elif token:
             with room.db() as db:
@@ -102,11 +104,7 @@ def register_odds(bp, room, zone, fetch, sync_error, positive, get_key):
         if datetime.now(timezone.utc) >= datetime.fromisoformat(match['kickoff']):
             raise sync_error('Kickoff reached. The previous snapshot was retained.')
         with room.db() as db:
-            sql(db, """INSERT INTO football_odds VALUES (?,?,?,?,?,?)
-                ON CONFLICT(fixture_id) DO UPDATE SET home=excluded.home,away=excluded.away,
-                kickoff=excluded.kickoff,updated=excluded.updated,payload=excluded.payload
-                WHERE football_odds.updated<=excluded.updated""",
-                (key,match['home'],match['away'],match['kickoff'],stamp,json.dumps(books)))
+            save_odds(sql, db, match, stamp, books)
 
     @bp.route('/odds',methods=['GET','POST'])
     def odds():
@@ -146,7 +144,15 @@ def register_odds(bp, room, zone, fetch, sync_error, positive, get_key):
         lines = sorted({line for b in books for line in b['markets'].get('totals',{})}, key=Decimal)
         return render_template('football_odds.html', matches=matches, match=match, day=day.isoformat(),
                                eligible=eligible, books=books, lines=lines, markets=MARKETS, error=error,
-                               configured=bool(get_key('odds') or (get_key() and not (match and match['id'].startswith('fd:')))), alternative=bool(get_key('odds')), used=usage['calls'] if usage else 0,
+                               configured=bool(get_key('odds') or (get_key() and not (match and match['id'].startswith(('fd:', 'od:'))))), alternative=bool(get_key('odds')), used=usage['calls'] if usage else 0,
                                limit=positive('FOOTBALL_DAILY_LIMIT',90))
 
     return load_odds
+
+
+def save_odds(sql, db, match, stamp, books):
+    sql(db, """INSERT INTO football_odds VALUES (?,?,?,?,?,?)
+        ON CONFLICT(fixture_id) DO UPDATE SET home=excluded.home,away=excluded.away,
+        kickoff=excluded.kickoff,updated=excluded.updated,payload=excluded.payload
+        WHERE football_odds.updated<=excluded.updated""",
+        (match['id'],match['home'],match['away'],match['kickoff'],stamp,json.dumps(books)))

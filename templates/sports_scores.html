@@ -12,19 +12,36 @@
     {% include '_sports_api_key.html' %}
   {% endwith %}
   <section class="dashboard-panel">
-    <form method="get" class="d-flex gap-2 align-items-center">
+    <form id="score-date" action="{{ url_for('sports.scores') }}" method="get" class="d-flex gap-2 align-items-center">
       <input type="date" name="day" value="{{ day }}" required aria-label="Match date" class="form-control w-auto">
       <button class="dashboard-primary">Show</button>
     </form>
     <p><a href="{{ url_for('sports.fixtures', day=day) }}">Fixtures &amp; Live Scores · {{ day }}</a></p>
     {% if can_sync %}
+      <section class="dashboard-panel">
+        <h2>International leagues</h2>
+        {% if odds_connected %}
+          {% if leagues %}
+          <label>Football league
+            <select form="score-date" name="sport" class="form-select">
+              {% for code,title in leagues|dictsort(by='value') %}<option value="{{ code }}">{{ title }}</option>{% endfor %}
+            </select>
+          </label>
+          <button form="score-date" formmethod="post" formaction="{{ url_for('sports.scores',mode='international') }}" name="csrf_token" value="{{ csrf_token() }}" class="dashboard-primary">Load matches &amp; predictions</button>
+          <small>Uses up to two The Odds API credits per league request. Times are in EAT.</small>
+          {% else %}
+          <button form="score-date" formmethod="post" formaction="{{ url_for('sports.scores',mode='leagues') }}" name="csrf_token" value="{{ csrf_token() }}" class="dashboard-primary">Browse international leagues</button>
+          <small>Choose a league to add upcoming matches and odds for the selected date.</small>
+          {% endif %}
+        {% else %}
+          <a href="{{ url_for('sports.settings') }}">Connect The Odds API to load international matches</a>
+        {% endif %}
+      </section>
+      {% for message in get_flashed_messages(category_filter=['score-ok']) %}<p role="status">{{ message }}</p>{% endfor %}
       {% if not connected %}
-        <a href="{{ url_for('sports.settings') }}">Connect a fixture provider</a>
+        <a href="{{ url_for('sports.settings') }}">Connect another fixture provider</a>
       {% else %}
-        <form method="post" action="{{ url_for('sports.scores', day=day) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="dashboard-primary">Sync &amp; Load predictions</button>
-        </form>
+        <button form="score-date" formmethod="post" name="csrf_token" value="{{ csrf_token() }}" class="dashboard-primary">Sync &amp; Load predictions</button>
         {% if paused %}<a href="{{ url_for('sports.daily') }}">Enable history imports</a>{% endif %}
         <a href="{{ url_for('sports.settings') }}">Check API connection</a>
       {% endif %}
@@ -73,7 +90,7 @@
           <p>Starter ratings from each team's last saved match. Experimental adjustment up to 8% of expected goals.</p>
           {% else %}
           <p>Lineup ratings not included.</p>
-          {% if api_football and match.upcoming and not match.id.startswith('fd:') %}
+          {% if api_football and match.upcoming and not match.id.startswith(('fd:', 'od:')) %}
           <form method="post" action="{{ url_for('sports.scores',day=day) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="squad">
@@ -91,7 +108,7 @@
     <article class="score-match">
       <small>{{ match.time }} EAT · {{ match.league }} · Limited history</small>
       <span>{{ match.home_name }}</span>
-      {% if odds_connected or (api_football and not match.id.startswith('fd:')) %}
+      {% if odds_connected or (api_football and not match.id.startswith(('fd:', 'od:'))) %}
       <form data-estimate method="post" action="{{ url_for('sports.scores',day=day) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="dashboard-primary" name="fixture" value="{{ match.id }}">Estimate</button>
