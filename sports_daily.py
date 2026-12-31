@@ -246,8 +246,8 @@ def register_daily(app, bp, room, zone, preview, sync, sync_error, get_key, load
                 FROM football_fixtures f JOIN football_sync s ON s.day=f.day AND s.updated=f.updated
                 JOIN sports_entities c ON c.id=f.competition JOIN sports_entities h ON h.id=f.home
                 JOIN sports_entities a ON a.id=f.away
-                WHERE f.day=? AND f.kickoff<=? AND f.id LIKE 'od:%' ORDER BY f.kickoff''',
-                (day,now.isoformat())).fetchall()
+                WHERE f.day=? AND f.kickoff<=? AND f.id LIKE ? ORDER BY f.kickoff''',
+                (day,now.isoformat(),'od:%')).fetchall()
             if key:
                 # Keep the archived image immutable while showing refreshed upcoming games.
                 live = select_picks(games,len(games))
