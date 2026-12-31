@@ -317,7 +317,10 @@ class NewsroomTests(unittest.TestCase):
             self.assertEqual(self.client.post(scores).status_code,400)
             result=runner.invoke(args=['sports-fixtures','--day',day])
             self.assertEqual(result.exit_code,0,result.exception)
-            self.assertIn('Home A', self.client.get(scores).text)
+            loaded = self.client.get(scores).text
+            self.assertIn('Home A', loaded)
+            self.assertIn('Load predictions', loaded)
+            self.assertIn('/admin/sports/fixtures?day='+day, loaded)
             self.assertIn('Estimate', self.client.get(scores).text)
             key = int(day.replace('-','')) * 10
             odds = dict(fixture=dict(id=key),bookmakers=[dict(id=1,name='Book',bets=[

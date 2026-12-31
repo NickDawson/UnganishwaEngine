@@ -14,6 +14,19 @@
       <input type="date" name="day" value="{{ day }}" required aria-label="Match date" class="form-control w-auto">
       <button class="dashboard-primary">Show</button>
     </form>
+    <p><a href="{{ url_for('sports.fixtures', day=day) }}">Fixtures &amp; Live Scores · {{ day }}</a></p>
+    {% if can_sync %}
+      {% if not connected %}
+        <a href="{{ url_for('sports.settings') }}">Connect API-Football</a>
+      {% else %}
+        <form method="post" action="{{ url_for('sports.scores', day=day) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="dashboard-primary">Sync &amp; Load predictions</button>
+        </form>
+        {% if paused %}<a href="{{ url_for('sports.daily') }}">Enable history imports</a>{% endif %}
+        <a href="{{ url_for('sports.settings') }}">Check API connection</a>
+      {% endif %}
+    {% endif %}
     {% if picks|selectattr('upcoming')|list %}
     <p><a href="{{ url_for('sports.scores',day=day,format='png') }}">Download image · Current upcoming predictions</a></p>
     {% endif %}
@@ -71,19 +84,6 @@
     </article>
     {% else %}
     <p>{{ reason }}</p>
-    {% if can_sync %}
-      {% if not connected %}
-        <a href="{{ url_for('sports.settings') }}">Connect API-Football</a>
-      {% elif paused %}
-        <a href="{{ url_for('sports.daily') }}">Enable history imports</a>
-      {% else %}
-        <form method="post" action="{{ url_for('sports.scores', day=day) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="dashboard-primary">Load predictions</button>
-        </form>
-        <a href="{{ url_for('sports.settings') }}">Check API connection</a>
-      {% endif %}
-    {% endif %}
     {% endfor %}
     {% for match in pending %}
     <article class="score-match">
