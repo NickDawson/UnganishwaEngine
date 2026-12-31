@@ -14,9 +14,9 @@
   <section class="dashboard-panel">
     <header><h2>Football · {{ day }}</h2><small>East Africa time</small></header>
     <form class="sports-link" method="get">
-      <a href="{{ url_for('sports.fixtures',day=dates[0]) }}">← Previous</a>
-      <a href="{{ url_for('sports.fixtures') }}">Today</a>
-      <a href="{{ url_for('sports.fixtures',day=dates[1]) }}">Next →</a>
+      <a href="{{ url_for('sports.fixtures',day=dates[0],competition=competition) }}">← Previous</a>
+      <a href="{{ url_for('sports.fixtures',competition=competition) }}">Today</a>
+      <a href="{{ url_for('sports.fixtures',day=dates[1],competition=competition) }}">Next →</a>
       <label>Match date<input type="date" name="day" class="form-control" value="{{ day }}" required></label>
       <label>Competition<select name="competition" class="form-select">
         <option value="">All competitions</option>

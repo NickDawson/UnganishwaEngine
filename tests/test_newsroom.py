@@ -187,6 +187,8 @@ class NewsroomTests(unittest.TestCase):
         get.return_value.json.return_value=dict(response=[item,ignored],results=2,errors=[])
         page = self.client.post(url,data=form,follow_redirects=True)
         self.assertIn('Upcoming (1)', page.text)
+        self.assertIn('England · Premier League (EPL)', page.text)
+        self.assertNotIn('Test Home', self.client.get(url+'&competition=epl').text)
         self.assertIn('00:30',page.text)
         self.assertNotIn('private-test-key',page.text)
         self.assertIn('Test Home', self.client.get('/admin/sports/teams').text)
@@ -209,6 +211,23 @@ class NewsroomTests(unittest.TestCase):
             self.assertEqual(self.room.sql(db,'SELECT COUNT(*) AS n FROM sports_entities').fetchone()['n'],3)
             self.assertEqual(self.room.sql(db,'SELECT COUNT(*) AS n FROM football_fixtures').fetchone()['n'],1)
         self.assertNotIn('/admin/sports/fixtures', self.client.get('/').text)
+
+    @patch.dict(os.environ, API_FOOTBALL_KEY='test-only', FOOTBALL_LEAGUE_IDS='11')
+    @patch('sports_fixtures.requests.get')
+    def test_epl_sync_with_local_league_filter(self, get):
+        self.login()
+        url = '/admin/sports/fixtures?day=2026-12-30&competition=epl'
+        item = dict(fixture=dict(id=92,date='2026-12-30T15:00:00+00:00',
+                    status=dict(short='NS',long='Not started',elapsed=None)),
+                    league=dict(id=39,name='Premier League',country='England'),
+                    teams=dict(home=dict(id=3,name='English Home'),away=dict(id=4,name='English Away')),
+                    goals=dict(home=None,away=None))
+        get.return_value.status_code = 200
+        get.return_value.json.return_value = dict(response=[item],results=1,errors=[])
+        page = self.client.post(url,data=dict(csrf_token=self.token()),follow_redirects=True)
+        self.assertIn('English Home', page.text)
+        self.assertIn('value="epl" selected', page.text)
+        self.assertEqual(page.text.count('England · Premier League (EPL)'), 1)
 
     @patch.dict(os.environ, API_FOOTBALL_KEY='test-only', FOOTBALL_DAILY_LIMIT='15', FOOTBALL_LEAGUE_IDS='')
     @patch('sports_fixtures.requests.get')

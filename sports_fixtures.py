@@ -40,7 +40,12 @@ def positive(key, default):
     return int(value) if value.isascii() and value.isdigit() and 0 < len(value) <= 7 and int(value) else default
 
 
+EPL_ID = '39'
+
+
 def included(league):
+    if str(league['id']) == EPL_ID:
+        return True
     ids = os.getenv('FOOTBALL_LEAGUE_IDS','').strip()
     if ids:
         return str(league['id']) in {v.strip() for v in ids.split(',')}
@@ -219,6 +224,8 @@ def register_fixtures(app, bp, room, zone, preview):
             except SyncError as exc:
                 error = str(exc)
         with room.db() as db:
+            epl = sql(db, "SELECT entity_id FROM football_ids WHERE kind='competitions' AND external_id=?",
+                      (EPL_ID,)).fetchone()
             snapshot = sql(db,'SELECT updated FROM football_sync WHERE day=?',(day.isoformat(),)).fetchone()
             usage = sql(db,'SELECT calls FROM football_usage WHERE day=?',
                         (datetime.now(timezone.utc).date().isoformat(),)).fetchone()
@@ -228,7 +235,14 @@ def register_fixtures(app, bp, room, zone, preview):
                        JOIN football_sync s ON f.day=s.day AND f.updated=s.updated
                        WHERE f.day=? ORDER BY c.region,c.name,f.kickoff,f.id""", (day.isoformat(),)).fetchall()
         leagues = {r['competition']:r['region']+' · '+r['league'] for r in rows}
-        if competition:
+        epl_key = epl['entity_id'] if epl else None
+        leagues.pop(epl_key, None)
+        leagues['epl'] = 'England · Premier League (EPL)'
+        if competition == epl_key:
+            competition = 'epl'
+        if competition == 'epl':
+            rows = [r for r in rows if r['competition'] == epl_key]
+        elif competition:
             rows = [r for r in rows if r['competition']==competition]
         counts = {k:sum(group(r['code'])==k for r in rows) for k in GROUPS}
         counts['All'] = len(rows)
