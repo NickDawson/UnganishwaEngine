@@ -263,7 +263,10 @@ codes. Historical visits cannot be geolocated retroactively.
 Ad clicks use the bundled GeoIP2Fast IPv4/IPv6 country database when no
 GEOIP_DATABASE_PATH is set and no trusted country header is available.
 Update the bundled data periodically by upgrading the pinned package.
-Ads Manager displays country names for ISO codes. Existing Unknown clicks
+When geolocation fails, banner links supply the page edition used by Top editions.
+Older links without an edition use the last edition saved in the session when available.
+Ads Manager labels these counts "(edition)" and stores them separately from
+visitor countries because readers can browse another country's edition. Existing Unknown clicks
 cannot be recovered. Behind a reverse proxy, configure GEO_TRUSTED_PROXY_CIDRS
 for the actual proxy hops and ensure they append the client IP to X-Forwarded-For.
 Otherwise clicks may show Unknown or the proxy's country.

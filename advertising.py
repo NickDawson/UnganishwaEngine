@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 from visitor_geo import visitor_country
 from ad_requests import register_requests
-from flask import Blueprint, Response, abort, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, redirect, render_template, request, session, url_for
 from PIL import Image, ImageOps
 
 
@@ -99,6 +99,8 @@ def register_ads(app, get_db, execute, countries, zone, public_page):
         else:
             names = {country.alpha_2: country.name for country in pycountry.countries}
         names.update({item['code']: item['name'] for item in countries.values()})
+        names.update({f"edition:{item['code']}": f"{item['name']} (edition)"
+                      for item in countries.values()})
         campaigns = []
         for row in rows:
             if not campaigns or campaigns[-1]['id'] != row['id']:
@@ -210,11 +212,14 @@ def register_ads(app, get_db, execute, countries, zone, public_page):
     @ads.get('/campaign/<key>/go')
     def click(key):
         day = today()
-        row = sql(f'SELECT destination FROM ad_campaigns WHERE id=? AND {active}', (key, day, day)).fetchone()
+        row = sql(f'SELECT destination, country FROM ad_campaigns WHERE id=? AND {active}', (key, day, day)).fetchone()
         if not row:
             abort(404)
         if request.method == 'GET':
             origin = visitor_country(request, bundled=True)
+            edition = request.args.get('edition', session.get('public_country'))
+            if origin == 'Unknown' and edition in countries and row['country'] in ('all', edition):
+                origin = 'edition:' + countries[edition]['code']
             sql('UPDATE ad_campaigns SET clicks=clicks+1 WHERE id=?', (key,))
             sql("""INSERT INTO ad_click_countries (campaign_id, country_code, clicks)
                    VALUES (?, ?, 1) ON CONFLICT (campaign_id, country_code)

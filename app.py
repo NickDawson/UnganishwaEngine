@@ -689,7 +689,7 @@ def public_language_preference():
     g.public_country, g.public_language = country, language
     if request.args.get('language') is not None:
         session['public_language'] = language
-    if country != session.get('public_country', 'tanzania'):
+    if country != session.get('public_country'):
         session['public_country'] = country
 
 

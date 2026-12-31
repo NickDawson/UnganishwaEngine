@@ -2,7 +2,7 @@
   <span>Advertisement</span>
   {% for ad in slides %}
   <a class="ad-slide" data-expires="{{ ad.expires }}" {% if not loop.first %}hidden{% endif %}
-     href="{{ url_for('ads.click', key=ad.id) }}" target="_blank" rel="sponsored noopener noreferrer">
+     href="{{ url_for('ads.click', key=ad.id, edition=country) }}" target="_blank" rel="sponsored noopener noreferrer">
     <picture>
       {% if ad.has_mobile %}<source media="(max-width: 640px)" srcset="{{ url_for('ads.image', key=ad.id, size='mobile') }}">{% endif %}
       <img alt="{{ ad.name }}" loading="{{ 'eager' if loop.first else 'lazy' }}"

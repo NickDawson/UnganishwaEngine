@@ -56,6 +56,25 @@ class CampaignTests(TestCase):
                              ('Unknown</span>', 1), ('Before tracking', 3)]:
             self.assertIn(f'{label} · <strong>{total}</strong>', page)
 
+    def test_all_editions_clicks(self):
+        image = BytesIO()
+        Image.new('RGB', (100, 25)).save(image, 'PNG')
+        image.seek(0)
+        self.client.post('/admin/ads/new', data=dict(self.form, country='all', desktop=(image, 'a.png')))
+        with self.portal.app.app_context():
+            key = self.portal.headline_ads('kenya')[0][0]['id']
+        url = f'/campaign/{key}/go?edition='
+        with patch('advertising.visitor_country', side_effect=['Unknown', 'Unknown', 'TZ']):
+            for edition in ('kenya', 'invalid', 'kenya'):
+                self.assertEqual(self.client.get(url + edition).status_code, 302)
+        with self.client.session_transaction() as session:
+            session['public_country'] = 'uganda'
+        with patch('advertising.visitor_country', return_value='Unknown'):
+            self.assertEqual(self.client.get(url.split('?')[0]).status_code, 302)
+        page = self.client.get('/admin/ads').get_data(as_text=True)
+        for label in ('Uganda (edition)', 'Kenya (edition)', 'Unknown', 'Tanzania'):
+            self.assertIn(f'{label}</span> · <strong>1</strong>', page)
+
     def test_campaign(self):
         image = BytesIO()
         Image.new('RGB', (100, 25)).save(image, 'PNG')
@@ -72,6 +91,7 @@ class CampaignTests(TestCase):
         with patch.object(self.portal.newsroom, 'public_article_page', return_value=(stories,8,1,1,None)):
             page = self.client.get('/').data
             self.assertEqual(page.count(b'data-campaign-view'), 1)
+            self.assertIn((base + '/go?edition=tanzania').encode(), page)
             self.assertLess(page.index(b'data-campaign-view'), page.index(b'id="latest"'))
         for size in ('desktop','mobile'):
             self.assertEqual(self.client.get(base + '/' + size + '.webp').mimetype, 'image/webp')
